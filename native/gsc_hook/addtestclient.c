@@ -41,6 +41,10 @@ typedef void (__cdecl *ScrAddEntityFn)(int entnum, int unknown);
 typedef int  (__cdecl *UserinfoChangedFn)(void* client, const char* userinfo, char allow);
 
 static int g_testClientCounter = 0;
+#define SV_ENTER_WORLD 0x4E6E10
+#define SV_CLIENT_BEGIN 0x477CA0
+typedef void (__cdecl *EnterWorldFn)(void* client, void* userinfo);
+typedef const char* (__cdecl *ClientBeginFn)(int clientNum, unsigned short seq);
 
 static void BuildUserinfo(char* dst, size_t cap, int n)
 {
@@ -68,14 +72,47 @@ static void __cdecl GscAddTestClient(void)
         char userinfo[1024];
         BuildUserinfo(userinfo, sizeof(userinfo), g_testClientCounter);
 
-        ((UserinfoChangedFn)SV_USERINFO_CHANGED)(cl, userinfo, 1);
+        // SV_GetUserinfo (0x4E9700) reads client+0x670 - that is where the live userinfo
+        // string lives (client+0x20E94 is only the copy SV_ClientEnterWorld makes).
+        memset(cl + 0x670, 0, 0x400);
+        strncpy((char*)(cl + 0x670), userinfo, 0x3FF);
+        // A bot has no netchan: zero the remote-address area so SV_Frame's snapshot probe
+        // (FUN_00477CA0(client, client+0x41CA6)) sees an empty sequence.
+        memset(cl + 0x41C80, 0, 0x80);
 
-        // CS_PRIMED: SV_Frame picks this up and runs SV_ClientEnterWorld -> spawn.
+        // SV_ClientEnterWorld(client, client+0x20E94) copies 44 bytes of userinfo from the
+        // slot's own copy area - fill it too.
+        memset(cl + CL_USERINFO, 0, 0x80);
+        strncpy((char*)(cl + CL_USERINFO), userinfo, 0x7F);
+
+        // CS_PRIMED (4). SV_Frame (0x4E26A0) runs SV_ClientBegin (0x477CA0) for every slot with
+        // state >= 3 (creates the client gentity). SV_HandleConnect (0x4E7940) then calls
+        // SV_ClientEnterWorld(client, userinfo) for state == 4, which sets CS_ACTIVE and spawns.
+        // A bot has no connect packet, so we make that call ourselves on the NEXT frame, after
+        // ClientBegin has run: schedule it via a tiny thread.
         *(int*)(cl + CL_STATE) = 4;
+
+        // What SV_Frame + SV_HandleConnect would do for a real client, in the same order:
+        //   SV_ClientBegin(num, seq)        - creates the client gentity (returns NULL or a reason)
+        //   SV_ClientEnterWorld(client, ui)  - CS_ACTIVE + spawn
+        const char* reason = ((ClientBeginFn)SV_CLIENT_BEGIN)(i, 0);
+        if (reason == NULL)
+        {
+            char ui[1024];
+            strncpy(ui, (char*)(cl + 0x670), sizeof(ui) - 1); ui[sizeof(ui) - 1] = 0;
+            ((EnterWorldFn)SV_ENTER_WORLD)(cl, ui);
+            Log("addtestclient: slot %d -> state %d, gentity 0x%X", i, *(int*)cl, *(unsigned int*)(cl + 0x21424));
+        }
+        else
+        {
+            Log("addtestclient: ClientBegin refused slot %d: %s", i, reason);
+            *(int*)(cl + CL_STATE) = 0;
+        }
 
         // Player entities share the client number (gentity[clientNum] == the player).
         ((ScrAddEntityFn)SCR_ADD_ENTITY)(i, 0);
         Log("addtestclient: slot %d primed, entity %d (%s)", i, i, userinfo);
+
         return;
     }
     Log("addtestclient: no free slot (max %d)", maxc);
