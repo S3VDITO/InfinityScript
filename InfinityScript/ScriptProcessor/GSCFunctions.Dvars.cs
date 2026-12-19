@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Dvar access plus a few cheat/system queries.
     public static partial class GSCFunctions
     {
         public static void NoClip(this Entity entity)
@@ -21,19 +22,19 @@
         public static float GetBuildVersion()
         {
             Function.Call(ScriptNames.FunctionList.getbuildversion);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float GetBuildNumber()
         {
             Function.Call(ScriptNames.FunctionList.getbuildnumber);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static int GetSystemTime()
         {
             Function.Call(ScriptNames.FunctionList.getsystemtime);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void CreatePrintChannel(string channel)
@@ -44,19 +45,19 @@
         public static string GetDvar(string dvar)
         {
             Function.Call(ScriptNames.FunctionList.getdvar, dvar);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static float GetDvarFloat(string dvar)
         {
             Function.Call(ScriptNames.FunctionList.getdvarfloat, dvar);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static int GetDvarInt(string dvar)
         {
             Function.Call(ScriptNames.FunctionList.getdvarint, dvar);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void SetDvar(string dvar, Parameter value)
@@ -87,7 +88,7 @@
         public static Vector3 GetDvarVector(string dvar)
         {
             Function.Call(ScriptNames.FunctionList.getdvarvector, dvar);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
     }
 }

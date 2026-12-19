@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Asset precaching.
     public static partial class GSCFunctions
     {
         public static void PreCacheHeadIcon(string headicon)

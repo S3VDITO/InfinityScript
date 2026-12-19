@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Controller rumble.
     public static partial class GSCFunctions
     {
         public static void PlayRumbleLoopOnEntity(this Entity entity, string rumble)

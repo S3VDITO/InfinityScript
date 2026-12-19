@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Trace/bullet/sight queries.
     public static partial class GSCFunctions
     {
         public static Array BulletTrace(Vector3 start, Vector3 end, bool hitCharacters, Entity ignore)
@@ -22,7 +23,7 @@
                 Function.Call(ScriptNames.FunctionList.bullettracepassed, start, end, hitCharacters);
             }
 
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static float DamageConeTrace(this Entity entity, Vector3 origin, Entity ignore = null)
@@ -37,19 +38,19 @@
                 Function.Call(ScriptNames.FunctionList.damageconetrace, origin);
             }
 
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static Vector3 PhysicsTrace(Vector3 start, Vector3 end)
         {
             Function.Call(ScriptNames.FunctionList.physicstrace, start, end);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 PlayerPhysicsTrace(Vector3 start, Vector3 end)
         {
             Function.Call(ScriptNames.FunctionList.playerphysicstrace, start, end);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static float SightConeTrace(this Entity entity, Vector3 position, Entity ignore = null)
@@ -64,9 +65,15 @@
                 Function.Call(ScriptNames.FunctionList.sightconetrace, position);
             }
 
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
+        /// <summary>
+        /// Line-of-sight trace with up to 3 ignored entities. NOTE: with more
+        /// than 3 entries the call is skipped entirely and the previous
+        /// call's return value is reported — a known limitation kept for
+        /// compatibility with the original implementation.
+        /// </summary>
         public static bool SightTracePassed(Vector3 start, Vector3 end, bool hitCharacters, params Entity[] ignore)
         {
             if (ignore.Length == 0)
@@ -86,19 +93,19 @@
                 Function.Call(ScriptNames.FunctionList.sighttracepassed, start, end, hitCharacters, ignore[0], ignore[1], ignore[2]);
             }
 
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static float SpawnSightTrace(Entity spawnpoint, Vector3 origin, Vector3 end)
         {
             Function.Call(ScriptNames.FunctionList.spawnsighttrace, spawnpoint, origin, end);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float PhysicsTraceNormal(Vector3 start, Vector3 end)
         {
             Function.Call(ScriptNames.FunctionList.physicstracenormal, start, end);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float AverageNormal(Array normals)
@@ -110,7 +117,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.worldpointinreticle_circle, origin, width, height);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void ClientClaimTrigger(this Entity entity, Entity trigger)

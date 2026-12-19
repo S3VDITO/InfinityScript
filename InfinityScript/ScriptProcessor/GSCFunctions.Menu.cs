@@ -4,12 +4,13 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // In-game menu open/close helpers.
     public static partial class GSCFunctions
     {
         public static Vector3 AngleClamp180(float angle)
         {
             Function.Call(ScriptNames.FunctionList.angleclamp180, angle);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static void OpenPopUpMenu(this Entity entity, string menu)

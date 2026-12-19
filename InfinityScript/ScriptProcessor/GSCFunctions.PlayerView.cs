@@ -4,55 +4,56 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Player view, vision, models and identity queries.
     public static partial class GSCFunctions
     {
         public static float GetPlayerViewHeight(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getplayerviewheight);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static string GetCurrentPrimaryWeapon(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getcurrentprimaryweapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool IsDualWielding(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isdualwielding);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsReloading(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isreloading);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsSwitchingWeapon(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isswitchingweapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsUsingTurret(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isusingturret);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static string GetOffhandPrimaryClass(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getoffhandprimaryclass);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void SetOffhandPrimaryClass(this Entity entity, string name)
@@ -137,7 +138,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getviewkickscale);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static Array CanPlayerPlaceSentry(this Entity entity)
@@ -214,14 +215,14 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getplayerweaponmodel);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static string GetPlayerKnifeModel(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getplayerknifemodel);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void UpdatePlayerModelWithWeapons(this Entity entity)
@@ -234,7 +235,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.canmantle);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void ForceMantle(this Entity entity)
@@ -247,7 +248,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.player_recoilscaleon, scale);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void Player_RecoilScaleOff(this Entity entity)
@@ -272,28 +273,28 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getguid);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static string GetXUID(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getxuid);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool IsHost(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.ishost);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static Entity GetSpectatingPlayer(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getspectatingplayer);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void PredictStreamPos(this Entity entity, Vector3 origin, Vector3 angles)
@@ -342,7 +343,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getthirdpersoncrosshairoffset);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static void DisableWeaponPickup(this Entity entity)

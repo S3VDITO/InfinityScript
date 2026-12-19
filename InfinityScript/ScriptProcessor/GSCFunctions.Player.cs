@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Player-level miscellany: prints, chat, ranks, scoreboards.
     public static partial class GSCFunctions
     {
         public static void AllClientsPrint(string message)
@@ -58,7 +59,7 @@
                 Function.Call(ScriptNames.FunctionList.cloneplayer);
             }
 
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void DisableWeapons(this Entity player)
@@ -71,7 +72,7 @@
         {
             Function.SetEntRef(player.EntRef);
             Function.Call(ScriptNames.FunctionList.dropitem, itemName);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void EnableWeapons(this Entity player)
@@ -90,42 +91,42 @@
         {
             Function.SetEntRef(player.EntRef);
             Function.Call(ScriptNames.FunctionList.getviewmodel);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool IsMantling(this Entity player)
         {
             Function.SetEntRef(player.EntRef);
             Function.Call(ScriptNames.FunctionList.ismantling);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsOnLadder(this Entity player)
         {
             Function.SetEntRef(player.EntRef);
             Function.Call(ScriptNames.FunctionList.isonladder);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsPlayerNumber(this Entity entity, int number)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isplayernumber, entity, number);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsRagdoll(this Entity player)
         {
             Function.SetEntRef(player.EntRef);
             Function.Call(ScriptNames.FunctionList.isragdoll);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsTalking(this Entity player)
         {
             Function.SetEntRef(player.EntRef);
             Function.Call(ScriptNames.FunctionList.istalking);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void Kick(this Entity player)
@@ -154,10 +155,11 @@
         public static void SetRank(this Entity player, int rank, int? prestige = null)
         {
             Function.SetEntRef(player.EntRef);
+
+            // Without prestige the engine's overload without it is selected.
             if (prestige.HasValue)
             {
-                int? nullable = prestige;
-                Function.Call(ScriptNames.FunctionList.setrank, rank, nullable.HasValue ? (Parameter)nullable.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.setrank, rank, Optional(prestige));
             }
             else
             {

@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Generic entity manipulation: linking, movers, glass, targets.
     public static partial class GSCFunctions
     {
         public static void Delete(this Entity entity)
@@ -45,7 +46,7 @@
         public static Entity GetEnt(string name, string key)
         {
             Function.Call(ScriptNames.FunctionList.getent, name, key);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity[] GetEntArray(string name = "", string key = "")
@@ -84,28 +85,28 @@
         public static Entity GetEntByNum(int entNum)
         {
             Function.Call(ScriptNames.FunctionList.getentbynum, entNum);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static int GetEntityNumber(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getentitynumber);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetNormalHealth(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getnormalhealth);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static Vector3 GetOrigin(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getorigin);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static void Hide(this Entity entity)
@@ -131,7 +132,7 @@
         {
             Function.SetEntRef(ent.EntRef);
             Function.Call(ScriptNames.FunctionList.istouching, entity);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void LaserOff(this Entity entity)
@@ -176,7 +177,7 @@
                         anglesOffset = new Vector3?(Vector3.Zero);
                     }
 
-                    Function.Call(ScriptNames.FunctionList.linkto, entity, tag, originOffset.HasValue ? (Parameter)originOffset.GetValueOrDefault() : null, anglesOffset.HasValue ? (Parameter)anglesOffset.GetValueOrDefault() : null);
+                    Function.Call(ScriptNames.FunctionList.linkto, entity, tag, Optional(originOffset), Optional(anglesOffset));
                 }
             }
         }
@@ -191,7 +192,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.setcontents, contents);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void SetCursorHint(this Entity entity, string hint)
@@ -272,11 +273,11 @@
             Function.SetEntRef(entity.EntRef);
             if (forward.HasValue && up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.target_playfx, effect, position, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null, up.HasValue ? (Parameter)up.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.target_playfx, effect, position, Optional(forward), Optional(up));
             }
             else if (forward.HasValue && !up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.target_playfx, effect, position, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.target_playfx, effect, position, Optional(forward));
             }
             else
             {
@@ -288,7 +289,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.dropscavengerbag, item);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void Attach(this Entity entity, string model, string tag = "", bool ignoreCollision = false)
@@ -338,28 +339,28 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachsize);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static string GetAttachModelName(this Entity entity, int index)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachmodelname, index);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static string GetAttachTagName(this Entity entity, int index)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachtagname, index);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool GetAttachIgnoreCollision(this Entity entity, int index)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachignorecollision, index);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void HidePart_AllInstances(this Entity entity, string tag)
@@ -390,7 +391,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.islinked);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void EnableLinkTo(this Entity entity)
@@ -427,7 +428,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getentityvelocity);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static void SetTargetEnt(this Entity entity, Entity target)
@@ -464,7 +465,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getlightintensity);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static void SetLightIntensity(this Entity entity, float intensity)
@@ -568,7 +569,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isspawner, entity);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void DeleteAttractor(Entity attractor)
@@ -584,32 +585,32 @@
         public static Entity GetMissileOwner(Entity explosive)
         {
             Function.Call(ScriptNames.FunctionList.getmissileowner, explosive);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity GetGlass(string name)
         {
             Function.Call(ScriptNames.FunctionList.getglass, name);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity GetGlassArray(string name)
         {
             Function.SetEntRef(-1);
             Function.Call(ScriptNames.FunctionList.getglassarray, name);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Vector3 GetGlassOrigin(int glass)
         {
             Function.Call(ScriptNames.FunctionList.getglassorigin, glass);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static bool IsGlassDestroyed(int glass)
         {
             Function.Call(ScriptNames.FunctionList.isglassdestroyed, glass);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void DestroyGlass(int glass)
@@ -626,14 +627,14 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getentchannelscount, entity);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static string GetEntChannelName(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getentchannelname, entity);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void SetScriptMoverInKillcam(this Entity mover, string type)

@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Level-wide print helpers and print channels.
     public static partial class GSCFunctions
     {
         public static void IPrintLn(string message)
@@ -23,7 +24,7 @@
                 color = new Vector3?(Vector3.Zero);
             }
 
-            Function.Call(ScriptNames.FunctionList.line, start, end, color.HasValue ? (Parameter)color.GetValueOrDefault() : null, depthTest, duration);
+            Function.Call(ScriptNames.FunctionList.line, start, end, Optional(color), depthTest, duration);
         }
 
         public static void Print(string message)
@@ -59,7 +60,7 @@
         public static string SetPrintChannel(string channel)
         {
             Function.Call(ScriptNames.FunctionList.setprintchannel, channel);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
     }
 }

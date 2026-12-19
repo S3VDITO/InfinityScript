@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Vehicle entity queries.
     public static partial class GSCFunctions
     {
         public static void DriveVehicleAndControlTurret(this Entity entity, Entity vehicle)
@@ -22,25 +23,25 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getmode);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool CanSpawnTurret()
         {
             Function.Call(ScriptNames.FunctionList.canspawnturret);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsDefined(Parameter variable)
         {
             Function.Call(ScriptNames.FunctionList.isdefined, variable);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsString(Parameter variable)
         {
             Function.Call(ScriptNames.FunctionList.isstring, variable);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static Array GetArrayKeys(Array array)

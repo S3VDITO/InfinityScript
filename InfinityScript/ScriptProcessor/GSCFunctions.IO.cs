@@ -4,12 +4,13 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // GSC file I/O.
     public static partial class GSCFunctions
     {
         public static int CloseFile(int fileNum)
         {
             Function.Call(ScriptNames.FunctionList.closefile, fileNum);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void FGetArg(int fileNum, int arg)
@@ -30,13 +31,13 @@
         public static int FReadLn(int fileNum)
         {
             Function.Call(ScriptNames.FunctionList.freadln, fileNum);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int OpenFile(string filename, string mode)
         {
             Function.Call(ScriptNames.FunctionList.openfile, filename, mode);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
     }
 }

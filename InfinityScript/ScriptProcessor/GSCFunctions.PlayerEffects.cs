@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Player-local visual/audio effects and profile data.
     public static partial class GSCFunctions
     {
         public static void LerpViewAngleClamp(this Entity entity)
@@ -70,14 +71,14 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.makesoft);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity MakeHard(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.makehard);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void WillNeverChange(this Entity entity)
@@ -126,14 +127,14 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getplayersetting);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static string GetLocalPlayerProfileData(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getlocalplayerprofiledata);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void SetLocalPlayerProfileData(this Entity entity)
@@ -176,7 +177,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getmotiontrackervisible);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
     }
 }

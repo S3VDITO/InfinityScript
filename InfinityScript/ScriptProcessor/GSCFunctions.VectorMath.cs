@@ -4,121 +4,122 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Vector and angle math helpers.
     public static partial class GSCFunctions
     {
         public static Vector3 AnglesToForward(Vector3 angles)
         {
             Function.Call(ScriptNames.FunctionList.anglestoforward, angles);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 AnglesToRight(Vector3 angles)
         {
             Function.Call(ScriptNames.FunctionList.anglestoright, angles);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 AnglesToUp(Vector3 angles)
         {
             Function.Call(ScriptNames.FunctionList.anglestoup, angles);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static bool Closer(Vector3 reference, Vector3 pointA, Vector3 pointB)
         {
             Function.Call(ScriptNames.FunctionList.closer, reference, pointA, pointB);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static Vector3 CombineAngles(Vector3 anglesA, Vector3 anglesB)
         {
             Function.Call(ScriptNames.FunctionList.combineangles, anglesA, anglesB);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static float Distance(Vector3 pointA, Vector3 pointB)
         {
             Function.Call(ScriptNames.FunctionList.distance, pointA, pointB);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float Distance2D(Vector3 pointA, Vector3 pointB)
         {
             Function.Call(ScriptNames.FunctionList.distance2d, pointA, pointB);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float DistanceSquared(Vector3 pointA, Vector3 pointB)
         {
             Function.Call(ScriptNames.FunctionList.distancesquared, pointA, pointB);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float Length(Vector3 vector)
         {
             Function.Call(ScriptNames.FunctionList.length, vector);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float LengthSquared(Vector3 vector)
         {
             Function.Call(ScriptNames.FunctionList.lengthsquared, vector);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static Vector3 VectorDot(Vector3 pointA, Vector3 pointB)
         {
             Function.Call(ScriptNames.FunctionList.vectordot, pointA, pointB);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 VectorLerp(Vector3 from, Vector3 to, float fraction)
         {
             Function.Call(ScriptNames.FunctionList.vectorlerp, from, to, fraction);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 VectorNormalize(Vector3 vector)
         {
             Function.Call(ScriptNames.FunctionList.vectornormalize, vector);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 VectorToAngles(Vector3 vector)
         {
             Function.Call(ScriptNames.FunctionList.vectortoangles, vector);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static float VectorToYaw(Vector3 vector)
         {
             Function.Call(ScriptNames.FunctionList.vectortoyaw, vector);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static Vector3 GetPointInBounds(this Entity entity, Vector3 point)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getpointinbounds, point);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 GetGroundPosition(Vector3 origin, float radius)
         {
             Function.Call(ScriptNames.FunctionList.getgroundposition, origin, radius);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 GetGroundPosition(Vector3 origin, float radius, float traceDistance)
         {
             Function.Call(ScriptNames.FunctionList.getgroundposition, origin, radius, traceDistance);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 GetGroundPosition(Vector3 origin, float radius, float traceDistance, float traceHeight)
         {
             Function.Call(ScriptNames.FunctionList.getgroundposition, origin, radius, traceDistance, traceHeight);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 AveragePoint(Array points)

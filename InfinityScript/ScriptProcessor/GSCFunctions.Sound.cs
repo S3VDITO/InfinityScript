@@ -4,25 +4,26 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Sound and ambience playback.
     public static partial class GSCFunctions
     {
         public static Vector3 GetEye(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.geteye);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static bool IsAlive(Entity entity)
         {
             Function.Call(ScriptNames.FunctionList.isalive, entity);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsPlayer(Entity entity)
         {
             Function.Call(ScriptNames.FunctionList.isplayer, entity);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void AmbientPlay(string ambient)
@@ -85,7 +86,7 @@
         public static bool SoundExists(string alias)
         {
             Function.Call(ScriptNames.FunctionList.soundexists, alias);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void StopLoopSound(this Entity entity)

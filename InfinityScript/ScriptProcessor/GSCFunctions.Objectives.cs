@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Objective markers.
     public static partial class GSCFunctions
     {
         public static void Objective_Add(int objectiveNumber, string state, Vector3? position = null, string shader = "")
@@ -14,11 +15,11 @@
             }
             else if (shader == string.Empty)
             {
-                Function.Call(ScriptNames.FunctionList.objective_add, objectiveNumber, state, position.HasValue ? (Parameter)position.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.objective_add, objectiveNumber, state, Optional(position));
             }
             else
             {
-                Function.Call(ScriptNames.FunctionList.objective_add, objectiveNumber, state, position.HasValue ? (Parameter)position.GetValueOrDefault() : null, shader);
+                Function.Call(ScriptNames.FunctionList.objective_add, objectiveNumber, state, Optional(position), shader);
             }
         }
 

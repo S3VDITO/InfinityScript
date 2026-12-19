@@ -4,12 +4,13 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Effects loading/playback and vision sets.
     public static partial class GSCFunctions
     {
         public static int LoadFX(string effect)
         {
             Function.Call(ScriptNames.FunctionList.loadfx, effect);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void VisionSetNaked(string vision)
@@ -36,11 +37,11 @@
         {
             if (forward.HasValue && up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.playfx, effect, position, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null, up.HasValue ? (Parameter)up.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.playfx, effect, position, Optional(forward), Optional(up));
             }
             else if (forward.HasValue && !up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.playfx, effect, position, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.playfx, effect, position, Optional(forward));
             }
             else
             {
@@ -52,18 +53,18 @@
         {
             if (forward.HasValue && up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.playfx, effect, position, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null, up.HasValue ? (Parameter)up.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.playfx, effect, position, Optional(forward), Optional(up));
             }
             else if (forward.HasValue && !up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.playfx, effect, position, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.playfx, effect, position, Optional(forward));
             }
             else
             {
                 Function.Call(ScriptNames.FunctionList.playfx, effect, position);
             }
 
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void PlayFXOnTag(int effect, Entity entity, string tag)
@@ -117,6 +118,12 @@
             Function.Call(ScriptNames.FunctionList.setblurforplayer, blur, time);
         }
 
+        /// <summary>
+        /// Plays a looping FX at a position, optionally oriented. NOTE: the
+        /// engine also has a forward+up overload, but this wrapper never
+        /// selects it — with both directions set no call is made at all.
+        /// Kept as-is for compatibility with the original implementation.
+        /// </summary>
         public static Entity PlayLoopedFX(int effect, float time, Vector3 origin, int offset = 0, Vector3? forward = null, Vector3? up = null)
         {
             if (!forward.HasValue && !up.HasValue)
@@ -125,32 +132,32 @@
             }
             else if (!up.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.playloopedfx, effect, time, origin, offset, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.playloopedfx, effect, time, origin, offset, Optional(forward));
             }
             else if (!forward.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.playloopedfx, effect, time, origin, offset, forward.HasValue ? (Parameter)forward.GetValueOrDefault() : null, up.HasValue ? (Parameter)up.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.playloopedfx, effect, time, origin, offset, null, Optional(up));
             }
 
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity SpawnFX(int effect, Vector3 position)
         {
             Function.Call(ScriptNames.FunctionList.spawnfx, effect, position);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity SpawnFX(int effect, Vector3 position, Vector3 forward)
         {
             Function.Call(ScriptNames.FunctionList.spawnfx, effect, position, forward);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity SpawnFX(int effect, Vector3 position, Vector3 forward, Vector3 up)
         {
             Function.Call(ScriptNames.FunctionList.spawnfx, effect, position, forward, up);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void TriggerFX(Entity effect)

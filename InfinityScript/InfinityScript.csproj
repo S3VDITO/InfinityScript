@@ -66,6 +66,7 @@
     <Compile Include="Classes\Utilities.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScriptProcessor\Function.cs" />
+    <Compile Include="ScriptProcessor\GSCFunctions.Core.cs" />
     <Compile Include="ScriptProcessor\GSCFunctions.Animation.cs" />
     <Compile Include="ScriptProcessor\GSCFunctions.Player.cs" />
     <Compile Include="ScriptProcessor\GSCFunctions.Damage.cs" />

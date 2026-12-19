@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // HUD element helpers (mostly HudElem extension methods).
     public static partial class GSCFunctions
     {
         public static void ChangeFontScaleOverTime(this HudElem hud, float time)
@@ -57,19 +58,19 @@
         public static HudElem NewClientHudElem(Entity client)
         {
             Function.Call(ScriptNames.FunctionList.newclienthudelem, client);
-            return new HudElem((Entity)Function.GetReturns());
+            return new HudElem(Function.GetReturnsAsEntity());
         }
 
         public static HudElem NewHudElem()
         {
             Function.Call(ScriptNames.FunctionList.newhudelem);
-            return new HudElem((Entity)Function.GetReturns());
+            return new HudElem(Function.GetReturnsAsEntity());
         }
 
         public static HudElem NewTeamHudElem(string team)
         {
             Function.Call(ScriptNames.FunctionList.newteamhudelem, team);
-            return new HudElem((Entity)Function.GetReturns());
+            return new HudElem(Function.GetReturnsAsEntity());
         }
 
         public static void Obituary(Entity victim, Entity attacker, string weapon, string meansOfDeath)

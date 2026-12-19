@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Level state: match data, gametype, map and time queries.
     public static partial class GSCFunctions
     {
         public static void Earthquake(float scale, float duration, Vector3 source, int radius)
@@ -19,37 +20,37 @@
         public static float GetNorthYaw()
         {
             Function.Call(ScriptNames.FunctionList.getnorthyaw);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static int GetStartTime()
         {
             Function.Call(ScriptNames.FunctionList.getstarttime);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetTime()
         {
             Function.Call(ScriptNames.FunctionList.gettime);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static bool IsSplitScreen()
         {
             Function.Call(ScriptNames.FunctionList.issplitscreen);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsValidGametype(string gametype)
         {
             Function.Call(ScriptNames.FunctionList.isvalidgametype, gametype);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool MapExists(string mapname)
         {
             Function.Call(ScriptNames.FunctionList.mapexists, mapname);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void SetClientNameMode(string mode)
@@ -90,7 +91,7 @@
         public static int WorldEntNumber()
         {
             Function.Call(ScriptNames.FunctionList.worldentnumber);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void SetSunlight(Vector3 rgb)
@@ -121,31 +122,31 @@
         public static int GetUAVStrengthMin()
         {
             Function.Call(ScriptNames.FunctionList.getuavstrengthmin);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetUAVStrengthMax()
         {
             Function.Call(ScriptNames.FunctionList.getuavstrengthmax);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetUAVStrengthLevelNeutral()
         {
             Function.Call(ScriptNames.FunctionList.getuavstrengthlevelneutral);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetUAVStrengthLevelShowEnemyFastSweep()
         {
             Function.Call(ScriptNames.FunctionList.getuavstrengthlevelshowenemyfastsweep);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetUAVStrengthLevelShowEnemyDirectional()
         {
             Function.Call(ScriptNames.FunctionList.getuavstrengthlevelshowenemydirectional);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void SetMatchData(params Parameter[] data)
@@ -213,13 +214,13 @@
             };
             parametersArray = parametersArray.Concat(parameters.Select(x => new Parameter(x))).ToList();
             Function.Call(ScriptNames.FunctionList.getmatchrulesdata, parametersArray.ToArray());
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool IsUsingMatchRulesData()
         {
             Function.Call(ScriptNames.FunctionList.isusingmatchrulesdata);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void EndLobby()
@@ -230,7 +231,7 @@
         public static string GetMapCustom(string name)
         {
             Function.Call(ScriptNames.FunctionList.getmapcustom, name);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void UpdateSkill(Entity attacker, Entity defender, string gametype, float scalar)
@@ -256,43 +257,43 @@
         public static Entity GetVehicleNode(string name, string key)
         {
             Function.Call(ScriptNames.FunctionList.getvehiclenode, name, key);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity GetVehicleNodeArray(string name, string key)
         {
             Function.Call(ScriptNames.FunctionList.getvehiclenodearray, name, key);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity GetAllVehicleNodes()
         {
             Function.Call(ScriptNames.FunctionList.getallvehiclenodes);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static int GetNumVehicles()
         {
             Function.Call(ScriptNames.FunctionList.getnumvehicles);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static Entity Vehicle_GetSpawnerArray()
         {
             Function.Call(ScriptNames.FunctionList.vehicle_getspawnerarray);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static Entity Vehicle_GetArray()
         {
             Function.Call(ScriptNames.FunctionList.vehicle_getarray);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static int GetCounterTotal(string stat)
         {
             Function.Call(ScriptNames.FunctionList.getcountertotal, stat);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void IncrementCounter(string stat, int increment)

@@ -4,12 +4,13 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Test clients and assertion helpers.
     public static partial class GSCFunctions
     {
         public static Entity AddTestClient()
         {
             Function.Call(ScriptNames.FunctionList.addtestclient);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void Assert(bool value)

@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Entity movement, rotation, physics and objective markers.
     public static partial class GSCFunctions
     {
         public static void MoveGravity(this Entity entity, Vector3 velocity, int time)

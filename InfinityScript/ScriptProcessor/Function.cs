@@ -47,6 +47,9 @@
         internal static Vector3 GetReturnsAsVector3() =>
             (Vector3)_returnValue;
 
+        internal static Entity GetReturnsAsEntity() =>
+            (Entity)_returnValue;
+
         /// <summary>
         /// Reads one value from the engine's script stack. <paramref name="type"/>
         /// must be the value already reported by <c>GameInterface.Script_GetType</c>

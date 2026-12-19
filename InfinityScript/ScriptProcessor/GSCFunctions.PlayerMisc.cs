@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Assorted player helpers (data, leaderboards, misc engine calls).
     public static partial class GSCFunctions
     {
         public static void SetWaterSheeting(this Entity entity, int sheet, int duration)
@@ -22,7 +23,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponhudiconoverride);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void SetEMPJammed(this Entity entity, bool jammed)
@@ -41,7 +42,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isitemunlocked, item);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static Parameter GetPlayerData(this Entity entity, params Parameter[] data)
@@ -61,21 +62,21 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isusingonlinedataoffline);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static int GetRestedTime(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getrestedtime);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int Send73Command(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.send73command_unk);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void SendLeaderboards(this Entity entity)
@@ -106,7 +107,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.canspawn, entity, origin);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void IPrintLn(this Entity entity, string message)
@@ -131,14 +132,14 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.issplitscreenplayer);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsSplitScreenPlayerPrimary(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.issplitscreenplayerprimary);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void TrackerUpdate(this Entity entity, string stat, int value)

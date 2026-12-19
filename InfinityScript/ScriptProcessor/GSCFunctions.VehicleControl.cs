@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Vehicle driving, paths, physics and turret control.
     public static partial class GSCFunctions
     {
         public static void ClearTurretTarget(this Entity vehicle)
@@ -29,7 +30,7 @@
             }
             else
             {
-                Function.Call(ScriptNames.FunctionList.fireweapon, barrelTag, targetEnt, targetOffset.HasValue ? (Parameter)targetOffset.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.fireweapon, barrelTag, targetEnt, Optional(targetOffset));
             }
         }
 
@@ -43,42 +44,42 @@
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachpos, node);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static float GetGoalSpeedMPH(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getgoalspeedmph);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static int GetSpeed(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getspeed);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static Entity GetVehicleOwner(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getvehicleowner);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static string GetWheelSurface(this Entity vehicle, string wheel)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getwheelsurface, wheel);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool IsTurretReady(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.isturretready);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void JoltBody(this Entity vehicle, Vector3 joltPosition, float intensity, float fraction = 0.0f, float deceleration = 0.0f)
@@ -211,7 +212,7 @@
             Function.SetEntRef(vehicle.EntRef);
             if (offset.HasValue)
             {
-                Function.Call(ScriptNames.FunctionList.setturrettargetent, target, offset.HasValue ? (Parameter)offset.GetValueOrDefault() : null);
+                Function.Call(ScriptNames.FunctionList.setturrettargetent, target, Optional(offset));
             }
             else
             {
@@ -302,7 +303,7 @@
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.canturretgettargetpoint, target);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void VehicleTurretControlOn(this Entity vehicle, Entity player)
@@ -327,7 +328,7 @@
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachpos);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static void Vehicle_FinishDamage(this Entity vehicle, Entity inflictor, Entity attacker, int damage, int damageFlags, string meansOfDeath, string weapon, Vector3 point, Vector3 dir, string hitLoc, int timeOffset, int modelIndex, string partName)
@@ -346,28 +347,28 @@
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.vehicle_getvelocity);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static Vector3 GetBodyVelocity(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getbodyvelocity);
-            return (Vector3)Function.GetReturns();
+            return Function.GetReturnsAsVector3();
         }
 
         public static float GetSteering(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getsteering);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static float GetThrottle(this Entity vehicle)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getthrottle);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static void TurnEngineOff(this Entity vehicle)
@@ -398,7 +399,7 @@
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.isphysveh);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void Phys_Crash(this Entity vehicle)

@@ -4,43 +4,44 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Weapon property queries.
     public static partial class GSCFunctions
     {
         public static int GetAmmoCount(this Entity entity, string weapon)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getammocount, weapon);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static string GetWeaponModel(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.getweaponmodel, weapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static string GetWeaponModel(string weapon, int variant)
         {
             Function.Call(ScriptNames.FunctionList.getweaponmodel, weapon, variant);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static int GetWeaponHideTags(string weapon, int variant = 0)
         {
             Function.Call(ScriptNames.FunctionList.getweaponhidetags, weapon, variant);
-            return (int)Function.GetReturns();
+            return Function.GetReturnsAsInt();
         }
 
         public static bool IsWeaponClipOnly(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.isweaponcliponly, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool IsWeaponDetonationTimed(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.isweapondetonationtimed, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void ItemWeaponSetAmmo(this Entity entity, int clipAmmo, int reserveAmmo)
@@ -66,67 +67,67 @@
                 Function.Call(ScriptNames.FunctionList.magicbullet, weapon, start, end);
             }
 
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static string WeaponAltWeaponName(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponaltweaponname, weapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static string WeaponClass(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponclass, weapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static int WeaponClipSize(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponclipsize, weapon);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static float WeaponFireTime(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponfiretime, weapon);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static string WeaponInventoryType(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponinventorytype, weapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static bool WeaponIsBoltAction(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponisboltaction, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool WeaponIsSemiAutomatic(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponissemiauto, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static int WeaponMaxAmmo(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponmaxammo, weapon);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int WeaponStartAmmo(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponstartammo, weapon);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static string WeaponType(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weapontype, weapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void KC_RegWeaponForFxRemoval(this Entity entity, string weapon)
@@ -143,31 +144,31 @@
         public static bool WeaponIsAuto(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponisauto, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static bool WeaponInheritsPerks(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponinheritsperks, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static int WeaponBurstCount(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponburstcount, weapon);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static bool WeaponHasThermalScope(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.weaponhasthermalscope, weapon);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static string GetWeaponFlashTag(string weapon)
         {
             Function.Call(ScriptNames.FunctionList.getweaponflashtagname, weapon);
-            return (string)Function.GetReturns();
+            return Function.GetReturnsAsString();
         }
 
         public static void AttachPath(this Entity vehicle, Entity node)

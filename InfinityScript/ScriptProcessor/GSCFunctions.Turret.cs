@@ -4,20 +4,21 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Turret manipulation.
     public static partial class GSCFunctions
     {
         public static Entity GetTurretTarget(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getturrettarget);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static bool IsFiringTurret(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isfiringturret);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static void RestoreDefaultDropPitch(this Entity entity)
@@ -144,7 +145,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getbarrelspinrate);
-            return (float)Function.GetReturns();
+            return Function.GetReturnsAsFloat();
         }
 
         public static void RemoteControlTurret(this Entity entity, Entity turret)
@@ -163,7 +164,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getturretowner);
-            return (Entity)Function.GetReturns();
+            return Function.GetReturnsAsEntity();
         }
 
         public static void SetSentryOwner(this Entity entity, Entity owner)
@@ -255,7 +256,7 @@
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.isfiringvehicleturret);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
     }
 }

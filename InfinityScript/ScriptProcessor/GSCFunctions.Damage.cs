@@ -4,6 +4,7 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Damage application helpers.
     public static partial class GSCFunctions
     {
         public static void FinishPlayerDamage(this Entity player, Entity inflictor, Entity attacker, int damage, int damageFlags, string meansOfDeath, string weapon, Vector3 point, Vector3 direction, string hitLocation, float offsetTime)
@@ -77,7 +78,7 @@
         public static bool IsExplosiveDamageMOD(string mod)
         {
             Function.Call(ScriptNames.FunctionList.isexplosivedamagemod, mod);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
     }
 }

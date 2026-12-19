@@ -4,30 +4,31 @@
     using System.Collections.Generic;
     using System.Linq;
 
+    // Team state queries.
     public static partial class GSCFunctions
     {
         public static int GetAssignedTeam(Entity player)
         {
             Function.Call(ScriptNames.FunctionList.getassignedteam, player);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static int GetTeamPlayersAlive(string team)
         {
             Function.Call(ScriptNames.FunctionList.getteamplayersalive, team);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static bool GetTeamRadar(string team)
         {
             Function.Call(ScriptNames.FunctionList.getteamradar, team);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
 
         public static int GetTeamScore(string team)
         {
             Function.Call(ScriptNames.FunctionList.getteamscore, team);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void SetTeamRadar(string team, bool availability)
@@ -53,7 +54,7 @@
         public static int GetTeamRadarStrength(string team)
         {
             Function.Call(ScriptNames.FunctionList.getteamradarstrength, team);
-            return Convert.ToInt32(Function.GetReturns());
+            return Function.GetReturnsAsInt();
         }
 
         public static void BlockTeamRadar(string team)
@@ -69,7 +70,7 @@
         public static bool IsTeamRadarBlocked(string team)
         {
             Function.Call(ScriptNames.FunctionList.isteamradarblocked, team);
-            return (uint)Convert.ToInt32(Function.GetReturns()) > 0U;
+            return Function.GetReturnsAsBool();
         }
     }
 }
