@@ -40,6 +40,7 @@
 typedef void (__cdecl *ScrAddEntityFn)(int entnum, int unknown);
 typedef void (__cdecl *EnterWorldFn)(void* client, void* userinfo);
 typedef const char* (__cdecl *ClientBeginFn)(int clientNum, unsigned short seq);
+extern void ConLog_Enable(int on);
 #define SV_ENTER_WORLD 0x4E6E10
 #define SV_CLIENT_BEGIN 0x477CA0
 #define NETCHAN_SETUP 0x4D1AF0
@@ -50,6 +51,7 @@ typedef void (__cdecl *NetchanSetupFn)(int sock, void* chan, void* adr, int a4, 
 typedef int  (__cdecl *UserinfoChangedFn)(void* client, const char* userinfo, char allow);
 
 static int g_testClientCounter = 0;
+#define BOT_LIMIT 1   // TEMP: one bot while the spawn path is being verified
 static unsigned char g_isBot[64];
 static volatile LONG g_botNeedsEnter[64];
 #define SVS_TIME 0x049EB680
@@ -72,8 +74,15 @@ static DWORD WINAPI BotKeeperThread(LPVOID param)
         BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
         int st = *(int*)cl;
         static LONG tick = 0;
-        if (InterlockedIncrement(&tick) % 120 == 0)
-            Log("addtestclient: keeper slot %d state=%d name='%s' gsMsg=%d lastCmd=%d", i, st, (char*)(cl + 0x41C94), *(int*)(cl + 0x10), *(int*)(cl + 0x20E80));
+        if (InterlockedIncrement(&tick) % 100 == 0)
+        {
+            BYTE* gclients = *(BYTE**)0x1B01C80;
+            BYTE* gc = gclients ? gclients + (size_t)i * 0x38A4 : NULL;
+            BYTE* ge = (BYTE*)0x018FBB28 + (size_t)i * 0x274;
+            Log("addtestclient: keeper slot %d state=%d name='%s' | gclient +4=%d team(+0x3338)=%d score=%d | gentity inuse(+0x103)=%d client(+0x158)=0x%X health(+0x84)=%d",
+                i, st, (char*)(cl + 0x41C94), gc ? *(int*)(gc + 4) : -1, gc ? *(int*)(gc + 0x3338) : -1, gc ? *(int*)(gc + 0x3324) : -1,
+                ge[0x103], *(unsigned int*)(ge + 0x158), *(int*)(ge + 0x84));
+        }
         if (st == 0) { g_isBot[i] = 0; continue; }          // dropped: forget it
         *(int*)(cl + 0x2146C) = now;
         *(int*)(cl + 0x21464) = now;
@@ -144,6 +153,17 @@ static void __cdecl GscAddTestClient(void)
             InterlockedExchange(&g_botNeedsEnter[k], 0);
             Log("addtestclient: heal: EnterWorld bot %d -> state %d", k, *(int*)bcl);
         }
+    }
+
+    // Cap: once BOT_LIMIT bot slots are alive, return the first live bot instead of
+    // creating another (GSC calls this every tick; level.players only lists spawned bots).
+    int liveBots = 0, firstBot = -1;
+    for (int i = 0; i < maxc; i++)
+        if (g_isBot[i] && *(int*)(clients + (size_t)i * CLIENT_STRIDE) != 0) { liveBots++; if (firstBot < 0) firstBot = i; }
+    if (liveBots >= BOT_LIMIT)
+    {
+        if (firstBot >= 0) ((ScrAddEntityFn)SCR_ADD_ENTITY)(firstBot, 0);
+        return;
     }
 
     for (int i = 0; i < maxc; i++)

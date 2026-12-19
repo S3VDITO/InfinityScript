@@ -19,6 +19,9 @@ HANDLE g_log = INVALID_HANDLE_VALUE;   // single definition shared by both TUs
 extern int InstallAddTestClientHook(void);
 extern void InstallMemDiag(void);
 extern void InstallCrashCatch(void);
+extern void InstallConLog(void);
+extern void ConLog_Enable(int on);
+extern void InstallSpawnWatch(void);
 
 
 typedef void* (WINAPI *D3D9CreateFn)(UINT);
