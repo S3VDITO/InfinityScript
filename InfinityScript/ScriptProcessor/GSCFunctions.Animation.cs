@@ -1,0 +1,83 @@
+﻿﻿namespace InfinityScript
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+
+    public static partial class GSCFunctions
+    {
+        public static bool AnimHasNoteTrack(string animation, string noteTrackName)
+        {
+            Function.Call(ScriptNames.FunctionList.animhasnotetrack, animation, noteTrackName);
+            return Convert.ToInt32(Function.GetReturns()) > 0;
+        }
+
+        public static float GetAngleDelta(string animation, float startTime = 0.0f, float endTime = 1f)
+        {
+            Function.Call(ScriptNames.FunctionList.getangledelta, animation, startTime, endTime);
+            return (float)Function.GetReturns();
+        }
+
+        public static float GetAnimLength(string primitiveAnimation)
+        {
+            Function.Call(ScriptNames.FunctionList.getanimlength, primitiveAnimation);
+            return (float)Function.GetReturns();
+        }
+
+        public static float GetMoveDelta(string animation, float startTime = 0.0f, float endTime = 1f)
+        {
+            Function.Call(ScriptNames.FunctionList.getmovedelta, animation, startTime, endTime);
+            return (float)Function.GetReturns();
+        }
+
+        public static Array GetNoteTrackTimes(string animation, string noteTrackName)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static int GetNumParts(string model)
+        {
+            Function.Call(ScriptNames.FunctionList.getnumparts, model);
+            return Convert.ToInt32(Function.GetReturns());
+        }
+
+        public static string GetPartName(string model, int index)
+        {
+            Function.Call(ScriptNames.FunctionList.getpartname, model, index);
+            return (string)Function.GetReturns();
+        }
+
+        public static Vector3 GetTagAngles(this Entity entity, string tagName)
+        {
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.gettagangles, tagName);
+            return (Vector3)Function.GetReturns();
+        }
+
+        public static Vector3 GetTagOrigin(this Entity entity, string tagName)
+        {
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.gettagorigin, tagName);
+            return (Vector3)Function.GetReturns();
+        }
+
+        public static void ScriptModelPlayAnim(this Entity entity, string animation)
+        {
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.scriptmodelplayanim, animation);
+        }
+
+        public static void ScriptModelClearAnim(this Entity entity)
+        {
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.scriptmodelclearanim);
+        }
+
+        public static string GetCorpseAnim(this Entity entity)
+        {
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.getcorpseanim);
+            return (string)Function.GetReturns();
+        }
+    }
+}
