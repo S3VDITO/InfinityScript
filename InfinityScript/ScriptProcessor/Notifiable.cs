@@ -3,13 +3,21 @@
     using System;
     using System.Collections.Generic;
 
+    /// <summary>
+    /// Global scheduler for timers and GSC notifies. There is exactly one
+    /// instance of each queue per server process: <see cref="SHManager.RunFrame"/>
+    /// drains both once per frame, no matter how many scripts are loaded.
+    /// Scripts subscribe to delivers via the <see cref="Notified"/> event.
+    /// </summary>
     public abstract class Notifiable
     {
-        // Timers and notifies are global: they are processed exactly once per server frame
-        // (see SHManager.RunFrame), regardless of how many scripts are loaded.
         private static readonly List<ScriptTimer> Timers = new List<ScriptTimer>();
         private static readonly List<NotifyData> PendingNotifys = new List<NotifyData>();
 
+        /// <summary>
+        /// Raised for every notify dispatched in the current frame:
+        /// entity reference (-1 for level notifies), notify name, arguments.
+        /// </summary>
         public static event Action<int, string, Parameter[]> Notified;
 
         internal static void AddTimer(ScriptTimer timer) =>
@@ -30,6 +38,11 @@
             });
         }
 
+        /// <summary>
+        /// Dispatches every notify queued during the frame. Handlers are
+        /// invoked one by one so a failing handler cannot block the others;
+        /// its exception is logged and delivery continues.
+        /// </summary>
         internal static void ProcessNotifications()
         {
             var notifys = PendingNotifys.ToArray();
@@ -41,10 +54,9 @@
 
                 if (handlers == null)
                 {
-                    return;
+                    continue;
                 }
 
-                // Invoke each handler separately so one failing handler doesn't block the rest.
                 foreach (Action<int, string, Parameter[]> handler in handlers.GetInvocationList())
                 {
                     try
@@ -53,14 +65,22 @@
                     }
                     catch (Exception ex)
                     {
-                        Log.Write(LogLevel.Error, "Exception during handling of notify event {0} on entity {1}: {2}", notify.Type, notify.Ent, ex.ToString());
+                        Log.Error($"Exception during handling of notify event {notify.Type} on entity {notify.Ent}: {ex}");
                     }
                 }
             }
         }
 
+        /// <summary>
+        /// Fires every timer whose trigger time has passed. A timer stays
+        /// scheduled while its callback returns true; one-shot timers
+        /// (<see cref="ScriptTimer.OneShotInterval"/>) and callbacks returning
+        /// false are removed. A timer whose callback throws is removed and the
+        /// exception logged, so one broken timer cannot starve the rest.
+        /// </summary>
         internal static void ProcessTimers()
         {
+            // Timers run against the level, not against a script entity.
             Function.SetEntRef(-1);
             int currentTime = GSCFunctions.GetTime();
 
@@ -75,7 +95,7 @@
                 {
                     bool keep = timer.Func();
 
-                    if (!keep || timer.Interval == -1)
+                    if (!keep || timer.Interval == ScriptTimer.OneShotInterval)
                     {
                         Timers.Remove(timer);
                     }
@@ -86,8 +106,7 @@
                 }
                 catch (Exception ex)
                 {
-                    Log.Write(LogLevel.Error, "Error during handling timer: {0}", ex.ToString());
-
+                    Log.Error($"Error during handling timer: {ex}");
                     Timers.Remove(timer);
                 }
             }
@@ -102,10 +121,15 @@
 
         internal class ScriptTimer
         {
+            /// <summary>Interval value marking a timer that fires exactly once.</summary>
+            internal const int OneShotInterval = -1;
+
             public Func<bool> Func { get; set; }
 
+            /// <summary>Game time (ms) at which the timer fires next.</summary>
             public int TriggerTime { get; set; }
 
+            /// <summary>Repeat interval in ms; <see cref="OneShotInterval"/> for one-shot timers.</summary>
             public int Interval { get; set; }
         }
     }

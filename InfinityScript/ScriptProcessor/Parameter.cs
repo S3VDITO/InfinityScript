@@ -134,6 +134,19 @@
             InternalValue.ToString();
 
         /// <summary>
+        /// Pushes all parameters onto the engine's script stack in reverse order
+        /// (GSC expects arguments right-to-left). Shared by Entity.Notify and
+        /// BaseScript.Notify.
+        /// </summary>
+        internal static void PushReversed(Parameter[] parameters)
+        {
+            for (int index = parameters.Length - 1; index >= 0; --index)
+            {
+                parameters[index].PushValue();
+            }
+        }
+
+        /// <summary>
         /// Pushes this parameter onto the engine's script stack. Untyped
         /// parameters (created from an unknown object) push nothing and leave
         /// the stack untouched — callers must not rely on them.

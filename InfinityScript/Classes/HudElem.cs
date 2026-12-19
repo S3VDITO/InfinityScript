@@ -6,8 +6,48 @@ namespace InfinityScript
     using System;
     using System.Collections.Generic;
 
+    /// <summary>
+    /// Server-side HUD element (font strings, icons). Backed by a hidden
+    /// entity whose VM fields 0–21 carry the element's state; the property
+    /// names below mirror the GSC hudElem fields.
+    /// <para>
+    /// <see cref="UIParent"/> is the root of the element tree and has no
+    /// backing entity (<see cref="Entity"/> is null); reads on it return
+    /// defaults instead of throwing.
+    /// </para>
+    /// </summary>
     public class HudElem
     {
+        // ---- Engine VM field ids (hudElem entity contract)
+        private const int FieldX = 0;
+        private const int FieldY = 1;
+        private const int FieldZ = 2;
+        private const int FieldFontScale = 3;
+        private const int FieldFont = 4;
+        private const int FieldAlignX = 5;
+        private const int FieldAlignY = 6;
+        private const int FieldHorzAlign = 7;
+        private const int FieldVertAlign = 8;
+        private const int FieldColor = 9;
+        private const int FieldAlpha = 10;
+        private const int FieldLabel = 11;
+        private const int FieldSort = 12;
+        private const int FieldForeground = 13;
+        private const int FieldLowResBackground = 14;
+        private const int FieldHideWhenDead = 15;
+        private const int FieldHideWhenInMenu = 16;
+        private const int FieldGlowColor = 17;
+        private const int FieldGlowAlpha = 18;
+        private const int FieldArchived = 19;
+        private const int FieldHideIn3rdPerson = 20;
+        private const int FieldHideWhenInDemo = 21;
+
+        /// <summary>Shader size used by <see cref="Shader"/> when no explicit size is given.</summary>
+        private const int DefaultShaderSize = 64;
+
+        /// <summary>Per-scale-unit font height used when creating font strings.</summary>
+        private const double FontUnitHeight = 12.0;
+
         private static HudElem _uiParent;
 
         private HudElem _parent;
@@ -85,6 +125,7 @@ namespace InfinityScript
             Default,
         }
 
+        /// <summary>Root element every HUD element is parented to by default.</summary>
         public static HudElem UIParent
         {
             get
@@ -98,280 +139,181 @@ namespace InfinityScript
             }
         }
 
+        /// <summary>Backing entity; null only for <see cref="UIParent"/>.</summary>
         public Entity Entity { get; set; }
 
+        /// <summary>Horizontal position.</summary>
         public float X
         {
             get
             {
-                switch (Entity)
-                {
-                    case null:
-                        return 0.0f;
-                    default:
-                        return Entity.GetField(0) != null ? (float)Entity.GetField(0) : 0.0f;
-                }
-            }
-
-            set
-            {
-                Entity.SetField(0, value);
-            }
-        }
-
-        public float Y
-        {
-            get
-            {
                 if (Entity == null)
                 {
                     return 0.0f;
                 }
 
-                return (float)Entity.GetField(1);
+                Parameter field = Entity.GetField(FieldX);
+                return field != null ? (float)field : 0.0f;
             }
-            set => Entity.SetField(1, value);
+
+            set => Entity.SetField(FieldX, value);
+        }
+
+        /// <summary>Vertical position.</summary>
+        public float Y
+        {
+            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldY);
+            set => Entity.SetField(FieldY, value);
         }
 
         public float Z
         {
-            get
-            {
-                if (Entity == null)
-                {
-                    return 0.0f;
-                }
-
-                return (float)Entity.GetField(2);
-            }
-            set => Entity.SetField(2, value);
+            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldZ);
+            set => Entity.SetField(FieldZ, value);
         }
 
         public float FontScale
         {
-            get
-            {
-                if (Entity == null)
-                {
-                    return 0.0f;
-                }
-
-                return (float)Entity.GetField(3);
-            }
-            set => Entity.SetField(3, value);
+            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldFontScale);
+            set => Entity.SetField(FieldFontScale, value);
         }
 
+        /// <summary>Font name; values that do not parse read back as <see cref="Fonts.Default"/>.</summary>
         public Fonts Font
         {
-            get => Entity.GetField(4) == null || !Enum.TryParse((string)Entity.GetField(4), out Fonts result) ? Fonts.Default : result;
-            set => Entity.SetField(4, value.ToString().ToLowerInvariant());
+            get
+            {
+                Parameter field = Entity?.GetField(FieldFont);
+
+                if (field == null || !Enum.TryParse((string)field, out Fonts result))
+                {
+                    return Fonts.Default;
+                }
+
+                return result;
+            }
+
+            set => Entity.SetField(FieldFont, value.ToString().ToLowerInvariant());
         }
 
         public XAlignments AlignX
         {
-            get
-            {
-                if (Entity?.GetField(5) == null)
-                {
-                    return XAlignments.Center;
-                }
-
-                string lowerInvariant = ((string)Entity.GetField(5)).ToLowerInvariant();
-
-                if (lowerInvariant == "left")
-                {
-                    return XAlignments.Left;
-                }
-
-                return lowerInvariant == "right" ? XAlignments.Right : XAlignments.Center;
-            }
-            set => Entity.SetField(5, value.ToString().ToLowerInvariant());
+            get => ParseAlignment(FieldAlignX, XAlignments.Center);
+            set => Entity.SetField(FieldAlignX, value.ToString().ToLowerInvariant());
         }
 
         public YAlignments AlignY
         {
-            get
-            {
-                if (Entity?.GetField(6) == null)
-                {
-                    return YAlignments.Middle;
-                }
-
-                string lowerInvariant = ((string)Entity.GetField(6)).ToLowerInvariant();
-
-                if (lowerInvariant == "top")
-                {
-                    return YAlignments.Top;
-                }
-
-                return lowerInvariant == "bottom" ? YAlignments.Bottom : YAlignments.Middle;
-            }
-            set => Entity.SetField(6, value.ToString().ToLowerInvariant());
+            get => ParseAlignment(FieldAlignY, YAlignments.Middle);
+            set => Entity.SetField(FieldAlignY, value.ToString().ToLowerInvariant());
         }
 
         public HorzAlignments HorzAlign
         {
-            get
-            {
-                if (Entity?.GetField(7) == null)
-                {
-                    return HorzAlignments.NoScale;
-                }
-
-                switch (((string)Entity.GetField(7)).ToLowerInvariant())
-                {
-                    case "alignto640":
-                        return HorzAlignments.AlignTo640;
-                    case "center":
-                        return HorzAlignments.Center;
-                    case "center_adjustable":
-                        return HorzAlignments.Center_Adjustable;
-                    case "center_safearea":
-                        return HorzAlignments.Center_SafeArea;
-                    case "fullscreen":
-                        return HorzAlignments.Fullscreen;
-                    case "left":
-                        return HorzAlignments.Left;
-                    case "left_adjustable":
-                        return HorzAlignments.Left_Adjustable;
-                    case "right":
-                        return HorzAlignments.Right;
-                    case "right_adjustable":
-                        return HorzAlignments.Right_Adjustable;
-                    case "subleft":
-                        return HorzAlignments.SubLeft;
-                    default:
-                        return HorzAlignments.NoScale;
-                }
-            }
-            set => Entity.SetField(7, value.ToString().ToLowerInvariant());
+            get => ParseAlignment(FieldHorzAlign, HorzAlignments.NoScale);
+            set => Entity.SetField(FieldHorzAlign, value.ToString().ToLowerInvariant());
         }
 
         public VertAlignments VertAlign
         {
-            get
-            {
-                if (Entity == null)
-                {
-                    return VertAlignments.NoScale;
-                }
-
-                if (Entity.GetField(8) == null)
-                {
-                    return VertAlignments.NoScale;
-                }
-
-                switch (((string)Entity.GetField(8)).ToLowerInvariant())
-                {
-                    case "alignto640":
-                        return VertAlignments.AlignTo640;
-                    case "bottom":
-                        return VertAlignments.Bottom;
-                    case "bottom_adjustable":
-                        return VertAlignments.Bottom_Adjustable;
-                    case "center_adjustable":
-                        return VertAlignments.Center_Adjustable;
-                    case "center_safearea":
-                        return VertAlignments.Center_SafeArea;
-                    case "fullscreen":
-                        return VertAlignments.Fullscreen;
-                    case "middle":
-                        return VertAlignments.Middle;
-                    case "subtop":
-                        return VertAlignments.SubTop;
-                    case "top":
-                        return VertAlignments.Top;
-                    case "top_adjustable":
-                        return VertAlignments.Top_Adjustable;
-                    default:
-                        return VertAlignments.NoScale;
-                }
-            }
-            set => Entity.SetField(8, value.ToString().ToLowerInvariant());
+            get => ParseAlignment(FieldVertAlign, VertAlignments.NoScale);
+            set => Entity.SetField(FieldVertAlign, value.ToString().ToLowerInvariant());
         }
 
         public float Alpha
         {
-            get => (float)Entity.GetField(10);
-            set => Entity.SetField(10, value);
+            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldAlpha);
+            set => Entity.SetField(FieldAlpha, value);
         }
 
         public float GlowAlpha
         {
-            get => (float)Entity.GetField(18);
-            set => Entity.SetField(18, value);
+            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldGlowAlpha);
+            set => Entity.SetField(FieldGlowAlpha, value);
         }
 
         public int Sort
         {
-            get => (int)Entity.GetField(12);
-            set => Entity.SetField(12, value);
+            get => Entity == null ? 0 : (int)Entity.GetField(FieldSort);
+            set => Entity.SetField(FieldSort, value);
         }
 
         public bool HideWhenInMenu
         {
-            get => (int)Entity.GetField(16) > 0;
-            set => Entity.SetField(16, value);
+            get => Entity != null && (int)Entity.GetField(FieldHideWhenInMenu) > 0;
+            set => Entity.SetField(FieldHideWhenInMenu, value);
         }
 
         public bool LowResBackground
         {
-            get => (int)Entity.GetField(14) > 0;
-            set => Entity.SetField(14, value);
+            get => Entity != null && (int)Entity.GetField(FieldLowResBackground) > 0;
+            set => Entity.SetField(FieldLowResBackground, value);
         }
 
         public bool HideWhenDead
         {
-            get => (int)Entity.GetField(15) > 0;
-            set => Entity.SetField(15, value);
+            get => Entity != null && (int)Entity.GetField(FieldHideWhenDead) > 0;
+            set => Entity.SetField(FieldHideWhenDead, value);
         }
 
         public bool HideIn3rdPerson
         {
-            get => (int)Entity.GetField(20) > 0;
-            set => Entity.SetField(20, value);
+            get => Entity != null && (int)Entity.GetField(FieldHideIn3rdPerson) > 0;
+            set => Entity.SetField(FieldHideIn3rdPerson, value);
         }
 
         public bool HideWhenInDemo
         {
-            get => (int)Entity.GetField(21) > 0;
-            set => Entity.SetField(21, value);
+            get => Entity != null && (int)Entity.GetField(FieldHideWhenInDemo) > 0;
+            set => Entity.SetField(FieldHideWhenInDemo, value);
         }
 
         public bool Archived
         {
-            get => (int)Entity.GetField(19) > 0;
-            set => Entity.SetField(19, value);
+            get => Entity != null && (int)Entity.GetField(FieldArchived) > 0;
+            set => Entity.SetField(FieldArchived, value);
         }
 
         public bool Foreground
         {
-            get => (int)Entity.GetField(13) > 0;
-            set => Entity.SetField(13, value);
+            get => Entity != null && (int)Entity.GetField(FieldForeground) > 0;
+            set => Entity.SetField(FieldForeground, value);
         }
 
         public Vector3 Color
         {
-            get => Entity.GetField(9).As<Vector3>();
-            set => Entity.SetField(9, value);
+            get => Entity == null ? Vector3.Zero : Entity.GetField(FieldColor).As<Vector3>();
+            set => Entity.SetField(FieldColor, value);
         }
 
         public Vector3 GlowColor
         {
-            get => Entity.GetField(17).As<Vector3>();
-            set => Entity.SetField(17, value);
+            get => Entity == null ? Vector3.Zero : Entity.GetField(FieldGlowColor).As<Vector3>();
+            set => Entity.SetField(FieldGlowColor, value);
         }
 
         public string Label
         {
-            get => (string)Entity.GetField(11);
-            set => Entity.SetField(11, value);
+            get => Entity == null ? null : (string)Entity.GetField(FieldLabel);
+            set => Entity.SetField(FieldLabel, value);
         }
 
+        /// <summary>
+        /// Client-side only width, used for offset math in
+        /// <see cref="SetPoint"/>; the engine never sees this value.
+        /// </summary>
         public int Width { get; set; }
 
+        /// <summary>
+        /// Client-side only height, used for offset math in
+        /// <see cref="SetPoint"/>; the engine never sees this value.
+        /// </summary>
         public int Height { get; set; }
 
+        /// <summary>
+        /// Parent element. Positioning is relative to the parent's origin;
+        /// re-parenting keeps the element registered in the children tree.
+        /// </summary>
         public HudElem Parent
         {
             get => _parent;
@@ -383,12 +325,13 @@ namespace InfinityScript
             }
         }
 
+        /// <summary>Shader name; setting it also creates a default-sized shader on the element.</summary>
         public string Shader
         {
             get => ShaderI;
             set
             {
-                this.SetShader(value, 64, 64);
+                this.SetShader(value, DefaultShaderSize, DefaultShaderSize);
                 ShaderI = value;
             }
         }
@@ -397,6 +340,7 @@ namespace InfinityScript
 
         internal string ShaderI { get; set; } = string.Empty;
 
+        /// <summary>Creates a per-client font string, parented to <see cref="UIParent"/>.</summary>
         public static HudElem CreateFontString(Entity client, Fonts font, float fontScale)
         {
             HudElem hudElem = GSCFunctions.NewClientHudElem(client);
@@ -404,12 +348,13 @@ namespace InfinityScript
             hudElem.FontScale = fontScale;
             hudElem.X = 0.0f;
             hudElem.Y = 0.0f;
-            hudElem.Height = (int)(12.0 * fontScale);
+            hudElem.Height = (int)(FontUnitHeight * fontScale);
             hudElem.Parent = UIParent;
 
             return hudElem;
         }
 
+        /// <summary>Creates a level-wide font string, parented to <see cref="UIParent"/>.</summary>
         public static HudElem CreateServerFontString(Fonts font, float fontScale)
         {
             HudElem hudElem = GSCFunctions.NewHudElem();
@@ -417,12 +362,13 @@ namespace InfinityScript
             hudElem.FontScale = fontScale;
             hudElem.X = 0.0f;
             hudElem.Y = 0.0f;
-            hudElem.Height = (int)(12.0 * fontScale);
+            hudElem.Height = (int)(FontUnitHeight * fontScale);
             hudElem.Parent = UIParent;
 
             return hudElem;
         }
 
+        /// <summary>Creates a per-client icon (image element).</summary>
         public static HudElem CreateIcon(Entity client, string shader, int width, int height)
         {
             HudElem hud = GSCFunctions.NewClientHudElem(client);
@@ -441,6 +387,7 @@ namespace InfinityScript
             return hud;
         }
 
+        /// <summary>Wraps an existing hudElem entity (as returned by GSC) into a HudElem object.</summary>
         public static HudElem GetHudElem(int entRef) =>
             new HudElem(Entity.GetEntity(entRef));
 
@@ -450,6 +397,7 @@ namespace InfinityScript
 
         public void SetField(string name, Parameter value) => Entity.SetField(name, value);
 
+        /// <summary>Positions the element at a matching anchor of its parent, zero offsets.</summary>
         public void SetPoint(string point) => SetPoint(point, point, 0, 0, 0);
 
         public void SetPoint(string point, string relativePoint) => SetPoint(point, relativePoint, 0, 0, 0);
@@ -458,9 +406,17 @@ namespace InfinityScript
 
         public void SetPoint(string point, string relativePoint, int xOffset, int yOffset) => SetPoint(point, relativePoint, xOffset, yOffset, 0);
 
+        /// <summary>
+        /// Anchors this element to <paramref name="point"/> — a combination of
+        /// <c>top</c>/<c>bottom</c>/<c>left</c>/<c>right</c>, e.g.
+        /// <c>"topright"</c> — of <paramref name="relativePoint"/> on the
+        /// parent, shifted by the pixel offsets and animated over
+        /// <paramref name="moveTime"/> seconds when positive. Children of this
+        /// element are repositioned afterwards.
+        /// </summary>
         public void SetPoint(string point, string relativePoint, int xOffset, int yOffset, float moveTime)
         {
-            var element = Parent;
+            HudElem parent = Parent;
 
             point = point.ToLowerInvariant();
             relativePoint = relativePoint.ToLowerInvariant();
@@ -474,6 +430,83 @@ namespace InfinityScript
             _yOffset = yOffset;
             _point = point;
 
+            ApplyOwnAlignments(point);
+            ResolveRelativeAlignments(relativePoint, out HorzAlignments relativeHorz, out VertAlignments relativeVert);
+
+            // A parent without an entity (UIParent) receives the requested
+            // alignments directly; otherwise the element inherits the parent's
+            // alignment so whole subtrees stay consistent.
+            if (parent.Entity == null)
+            {
+                HorzAlign = relativeHorz;
+                VertAlign = relativeVert;
+            }
+            else
+            {
+                HorzAlign = parent.HorzAlign;
+                VertAlign = parent.VertAlign;
+            }
+
+            ComputeHorizontalPlacement(parent, relativeHorz, out int offsetX, out int xFactor);
+            ComputeVerticalPlacement(parent, relativeVert, out int offsetY, out int yFactor);
+
+            X = parent.X + (offsetX * xFactor);
+            Y = parent.Y + (offsetY * yFactor);
+
+            X += _xOffset;
+            Y += _yOffset;
+
+            UpdateChildren();
+        }
+
+        /// <summary>
+        /// Translates the parent-relative point name into the horizontal and
+        /// vertical alignments the element would need against the parent.
+        /// </summary>
+        private static void ResolveRelativeAlignments(string relativePoint, out HorzAlignments horz, out VertAlignments vert)
+        {
+            horz = HorzAlignments.Center_Adjustable;
+            vert = VertAlignments.Middle;
+
+            if (relativePoint.Contains("top"))
+            {
+                vert = VertAlignments.Top_Adjustable;
+            }
+            else if (relativePoint.Contains("bottom"))
+            {
+                vert = VertAlignments.Bottom_Adjustable;
+            }
+
+            if (relativePoint.Contains("left"))
+            {
+                horz = HorzAlignments.Left_Adjustable;
+            }
+            else if (relativePoint.Contains("right"))
+            {
+                horz = HorzAlignments.Right_Adjustable;
+            }
+        }
+
+        /// <summary>
+        /// Reads an alignment field stored as its lowercase enum name.
+        /// Unparsable or missing values fall back to <paramref name="fallback"/>.
+        /// </summary>
+        private T ParseAlignment<T>(int fieldID, T fallback)
+            where T : struct
+        {
+            Parameter field = Entity?.GetField(fieldID);
+
+            if (field == null || !(field.InternalValue is string text) || !Enum.TryParse(text, true, out T result))
+            {
+                return fallback;
+            }
+
+            return result;
+        }
+
+        /// <summary>Sets AlignX/AlignY from a point name like <c>"topright"</c>.</summary>
+        private void ApplyOwnAlignments(string point)
+        {
             AlignX = XAlignments.Center;
             AlignY = YAlignments.Middle;
 
@@ -494,86 +527,63 @@ namespace InfinityScript
             {
                 AlignX = XAlignments.Right;
             }
-
-            HorzAlignments horzAlignments = HorzAlignments.Center_Adjustable;
-            VertAlignments vertAlignments = VertAlignments.Middle;
-
-            if (relativePoint.Contains("top"))
-            {
-                vertAlignments = VertAlignments.Top_Adjustable;
-            }
-            else if (relativePoint.Contains("bottom"))
-            {
-                vertAlignments = VertAlignments.Bottom_Adjustable;
-            }
-
-            if (relativePoint.Contains("left"))
-            {
-                horzAlignments = HorzAlignments.Left_Adjustable;
-            }
-            else if (relativePoint.Contains("right"))
-            {
-                horzAlignments = HorzAlignments.Right_Adjustable;
-            }
-
-            if (Parent.Entity == null)
-            {
-                HorzAlign = horzAlignments;
-                VertAlign = vertAlignments;
-            }
-            else
-            {
-                HorzAlign = Parent.HorzAlign;
-                VertAlign = Parent.VertAlign;
-            }
-
-            int xFactor;
-            int yFactor;
-            int offsetX;
-            int offsetY;
-
-            if (horzAlignments.ToString().Split('_')[0] == Parent.AlignX.ToString())
-            {
-                offsetX = 0;
-                xFactor = 0;
-            }
-            else if (horzAlignments == HorzAlignments.Center || Parent.AlignX == XAlignments.Center)
-            {
-                offsetX = (element.Width == 0) ? 0 : (element.Width / 2);
-                xFactor = horzAlignments == HorzAlignments.Left_Adjustable || Parent.AlignX == XAlignments.Right ? -1 : 1;
-            }
-            else
-            {
-                offsetX = element.Width;
-                xFactor = horzAlignments != HorzAlignments.Left_Adjustable ? 1 : -1;
-            }
-
-            X = element.X + (offsetX * xFactor);
-
-            if (vertAlignments.ToString().Split('_')[0] == Parent.AlignY.ToString())
-            {
-                offsetY = 0;
-                yFactor = 0;
-            }
-            else if (vertAlignments == VertAlignments.Middle || Parent.AlignY == YAlignments.Middle)
-            {
-                offsetY = (element.Height == 0) ? 0 : (element.Height / 2);
-                yFactor = vertAlignments == VertAlignments.Top_Adjustable || Parent.AlignY == YAlignments.Bottom ? -1 : 1;
-            }
-            else
-            {
-                offsetY = element.Height;
-                yFactor = vertAlignments != VertAlignments.Top_Adjustable ? 1 : -1;
-            }
-
-            Y = element.Y + (offsetY * yFactor);
-
-            X += _xOffset;
-            Y += _yOffset;
-
-            UpdateChildren();
         }
 
+        /// <summary>
+        /// Computes the horizontal shift from the parent's left edge to the
+        /// requested edge, and its sign. Zero offset means "edges coincide".
+        /// </summary>
+        private void ComputeHorizontalPlacement(HudElem parent, HorzAlignments relative, out int offset, out int factor)
+        {
+            // "Left_Adjustable" → "Left": compare the requested edge to the parent's.
+            string requestedEdge = relative.ToString().Split('_')[0];
+
+            if (requestedEdge == parent.AlignX.ToString())
+            {
+                offset = 0;
+                factor = 0;
+            }
+            else if (relative == HorzAlignments.Center || parent.AlignX == XAlignments.Center)
+            {
+                // One side is centered: meet halfway across the element.
+                // (relative == Center is unreachable from SetPoint but kept
+                // from the original implementation.)
+                offset = (parent.Width == 0) ? 0 : (parent.Width / 2);
+                factor = relative == HorzAlignments.Left_Adjustable || parent.AlignX == XAlignments.Right ? -1 : 1;
+            }
+            else
+            {
+                offset = parent.Width;
+                factor = relative != HorzAlignments.Left_Adjustable ? 1 : -1;
+            }
+        }
+
+        /// <summary>
+        /// Computes the vertical shift from the parent's top edge to the
+        /// requested edge, and its sign. Zero offset means "edges coincide".
+        /// </summary>
+        private void ComputeVerticalPlacement(HudElem parent, VertAlignments relative, out int offset, out int factor)
+        {
+            string requestedEdge = relative.ToString().Split('_')[0];
+
+            if (requestedEdge == parent.AlignY.ToString())
+            {
+                offset = 0;
+                factor = 0;
+            }
+            else if (relative == VertAlignments.Middle || parent.AlignY == YAlignments.Middle)
+            {
+                offset = (parent.Height == 0) ? 0 : (parent.Height / 2);
+                factor = relative == VertAlignments.Top_Adjustable || parent.AlignY == YAlignments.Bottom ? -1 : 1;
+            }
+            else
+            {
+                offset = parent.Height;
+                factor = relative != VertAlignments.Top_Adjustable ? 1 : -1;
+            }
+        }
+
+        /// <summary>Repositions all children so they follow this element's new anchor.</summary>
         private void UpdateChildren()
         {
             foreach (HudElem child in Children)
