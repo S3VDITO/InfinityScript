@@ -41,6 +41,48 @@ typedef void (__cdecl *ScrAddEntityFn)(int entnum, int unknown);
 typedef int  (__cdecl *UserinfoChangedFn)(void* client, const char* userinfo, char allow);
 
 static int g_testClientCounter = 0;
+static unsigned char g_isBot[64];
+#define SVS_TIME 0x049EB680
+#define SV_FRAME 0x4E26A0
+typedef void (__cdecl *SvFrameFn)(int msec);
+static BYTE g_svFrameStub[32];
+
+static void __cdecl SvFrameHook(int msec)
+{
+    BYTE* clients = (BYTE*)SVS_CLIENTS;
+    int maxc = *(int*)SVS_MAXCLIENTS; if (maxc > 64) maxc = 64;
+    int now = *(int*)SVS_TIME;
+    for (int i = 0; i < maxc; i++)
+    {
+        if (!g_isBot[i]) continue;
+        BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
+        int st = *(int*)cl;
+        if (st == 0) { g_isBot[i] = 0; continue; }          // dropped: forget it
+        // a bot never sends packets: keep the "last packet" clocks fresh so the engine
+        // does not time it out, and keep it active
+        *(int*)(cl + 0x2146C) = now;
+        *(int*)(cl + 0x21464) = now;
+        *(int*)(cl + 0x21468) = now;
+        if (st == 3) *(int*)cl = 5;
+    }
+    ((SvFrameFn)g_svFrameStub)(msec);
+}
+
+static void InstallSvFrameHook(void)
+{
+    BYTE* fn = (BYTE*)SV_FRAME;
+    static const int PROLOGUE = 11;   // 53 | 33 DB | 83 3D 8C B6 9E 04 03
+    memcpy(g_svFrameStub, fn, PROLOGUE);
+    g_svFrameStub[PROLOGUE] = 0xE9;
+    *(LONG*)(g_svFrameStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_svFrameStub + PROLOGUE + 5));
+    DWORD op; VirtualProtect(g_svFrameStub, sizeof(g_svFrameStub), PAGE_EXECUTE_READWRITE, &op);
+    VirtualProtect(fn, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
+    fn[0] = 0xE9;
+    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)SvFrameHook - (LONG_PTR)(fn + 5));
+    memset(fn + 5, 0x90, PROLOGUE - 5);
+    VirtualProtect(fn, PROLOGUE, op, &op);
+    Log("addtestclient: SV_Frame hook installed");
+}
 #define SV_ENTER_WORLD 0x4E6E10
 #define SV_CLIENT_BEGIN 0x477CA0
 typedef void (__cdecl *EnterWorldFn)(void* client, void* userinfo);
@@ -85,28 +127,35 @@ static void __cdecl GscAddTestClient(void)
         memset(cl + CL_USERINFO, 0, 0x80);
         strncpy((char*)(cl + CL_USERINFO), userinfo, 0x7F);
 
-        // CS_PRIMED (4). SV_Frame (0x4E26A0) runs SV_ClientBegin (0x477CA0) for every slot with
-        // state >= 3 (creates the client gentity). SV_HandleConnect (0x4E7940) then calls
-        // SV_ClientEnterWorld(client, userinfo) for state == 4, which sets CS_ACTIVE and spawns.
-        // A bot has no connect packet, so we make that call ourselves on the NEXT frame, after
-        // ClientBegin has run: schedule it via a tiny thread.
-        *(int*)(cl + CL_STATE) = 4;
+        // client->name lives at +0x41C94 (SV_Status prints piVar8[0x8207] with piVar8=client+0x21478).
+        memset(cl + 0x41C94, 0, 0x40);
+        _snprintf((char*)(cl + 0x41C94), 0x3F, "bot%d", g_testClientCounter);
 
-        // What SV_Frame + SV_HandleConnect would do for a real client, in the same order:
-        //   SV_ClientBegin(num, seq)        - creates the client gentity (returns NULL or a reason)
-        //   SV_ClientEnterWorld(client, ui)  - CS_ACTIVE + spawn
+        // Mirror the tail of SV_DirectConnect (0x4E89C4..0x4E8B3B) for a client with a
+        // zeroed netchan (a bot never sent a packet):
+        //   SV_ClientBegin(num, seq) -> NULL on success
+        //   state = 3 (configuring), lastPacketTime/gamestate fields = svs.time
+        //   client+0x10 = 0 (gamestate message seq), +0x20E80 = -1
+        // then SV_HandleConnect's step for a primed client: SV_ClientEnterWorld -> CS_ACTIVE.
         const char* reason = ((ClientBeginFn)SV_CLIENT_BEGIN)(i, 0);
-        if (reason == NULL)
-        {
-            char ui[1024];
-            strncpy(ui, (char*)(cl + 0x670), sizeof(ui) - 1); ui[sizeof(ui) - 1] = 0;
-            ((EnterWorldFn)SV_ENTER_WORLD)(cl, ui);
-            Log("addtestclient: slot %d -> state %d, gentity 0x%X", i, *(int*)cl, *(unsigned int*)(cl + 0x21424));
-        }
-        else
+        if (reason != NULL)
         {
             Log("addtestclient: ClientBegin refused slot %d: %s", i, reason);
             *(int*)(cl + CL_STATE) = 0;
+        }
+        else
+        {
+            *(int*)(cl + CL_STATE) = 3;
+            int now = *(int*)0x049EB680;                 // svs.time
+            *(int*)(cl + 0x2146C) = now;
+            *(int*)(cl + 0x21464) = now;
+            *(int*)(cl + 0x21468) = now;
+            *(int*)(cl + 0x10) = 0;
+            *(int*)(cl + 0x20E80) = -1;
+
+            g_isBot[i] = 1;
+            ((EnterWorldFn)SV_ENTER_WORLD)(cl, (char*)(cl + 0x670));
+            Log("addtestclient: slot %d -> state %d, gentity 0x%X, name '%s'", i, *(int*)cl, *(unsigned int*)(cl + 0x21424), (char*)(cl + 0x41C94));
         }
 
         // Player entities share the client number (gentity[clientNum] == the player).
@@ -126,5 +175,7 @@ int InstallAddTestClientHook(void)
     DWORD op; VirtualProtect(slot, 4, PAGE_READWRITE, &op);
     *slot = (DWORD)(void*)GscAddTestClient;
     VirtualProtect(slot, 4, op, &op);
+    static LONG frameHookDone = 0;
+    if (InterlockedCompareExchange(&frameHookDone, 1, 0) == 0) InstallSvFrameHook();
     return (int)*slot;
 }
