@@ -3,6 +3,12 @@
     using System;
     using System.Collections.Generic;
 
+    /// <summary>
+    /// Registry of all loaded <see cref="BaseScript"/> instances and the fan-out
+    /// helper for broadcasting engine events to them. The list is only touched
+    /// from the game's main thread (load time and the per-frame pump), so no
+    /// locking is needed.
+    /// </summary>
     internal static class ScriptProcessor
     {
         internal static readonly List<BaseScript> Scripts = new List<BaseScript>();
@@ -10,17 +16,23 @@
         public static void AddScript(BaseScript script) =>
             Scripts.Add(script);
 
+        /// <summary>
+        /// Invokes <paramref name="cb"/> on every loaded script. One failing
+        /// script must not break the frame for the others: exceptions are
+        /// logged and swallowed, and the snapshot protects the iteration from
+        /// scripts adding/removing themselves mid-loop.
+        /// </summary>
         public static void RunAll(Action<BaseScript> cb)
         {
-            foreach (BaseScript baseScript in Scripts.ToArray())
+            foreach (BaseScript script in Scripts.ToArray())
             {
                 try
                 {
-                    cb(baseScript);
+                    cb(script);
                 }
                 catch (Exception ex)
                 {
-                    Utilities.PrintToConsole($"[InfinityScript] Exception during RunAll call: {ex.Message}");
+                    Log.Error($"Exception during RunAll call: {ex}");
                 }
             }
         }
