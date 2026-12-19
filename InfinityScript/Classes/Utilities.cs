@@ -236,6 +236,14 @@ namespace InfinityScript
         /// <summary>True when the entity still exists in the engine's entity table.</summary>
         public static bool IsEntityDefined(Entity ent) => ent != null && GetEntByNum(ent.EntRef) != null;
 
+        /// <summary>
+        /// Toggles write-protection of a server executable section (0 = ".text").
+        /// Pass <c>true</c> to protect, <c>false</c> to unprotect for patching.
+        /// The server unprotects ".text" automatically around Mono/Script calls.
+        /// </summary>
+        [DllImport("TeknoMW3S.dll", EntryPoint = "GI_SetSectionProtection")]
+        public static extern bool SetSectionProtection(int section, bool protect);
+
         /// <summary>Prints a line into the server console window.</summary>
         public static void PrintToConsole(string text) => GameInterface.Print(text + "\n");
 
