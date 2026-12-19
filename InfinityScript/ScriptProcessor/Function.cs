@@ -1,18 +1,97 @@
 ﻿namespace InfinityScript
 {
+    using System;
+
+    /// <summary>
+    /// Low-level GSC function invocation. Wraps the engine's script stack,
+    /// which is a piece of shared mutable state: the entity reference for the
+    /// next call (<c>_entRef</c>) is set by <see cref="SetEntRef"/> (usually
+    /// from <c>GSCFunctions</c> wrappers), parameters are pushed onto the
+    /// engine stack, and the result is read back into <c>_returnValue</c>.
+    /// <para>
+    /// The whole dance only works because the game executes everything on a
+    /// single thread — there is deliberately no locking here.
+    /// </para>
+    /// </summary>
     internal static class Function
     {
+        // Entity reference (or -1 for the level) the next Call is invoked on.
+        // Reset to -1 after every call so a forgotten SetEntRef cannot reuse
+        // a stale entity.
         private static int _entRef;
+
         private static object _returnValue;
 
+        /// <summary>Marks the next <see cref="Call"/> as an entity method on the given entity.</summary>
         internal static void SetEntRef(int entRef) => _entRef = entRef;
 
-        internal static void Call(ScriptNames.FunctionList func, params Parameter[] parameters) => CallRaw((uint)func, parameters);
+        internal static void Call(ScriptNames.FunctionList func, params Parameter[] parameters) =>
+            CallRaw((uint)func, parameters);
 
+        /// <summary>The untyped result of the last <see cref="Call"/>; null when the call returned nothing.</summary>
         internal static object GetReturns() => _returnValue;
+
+        /// <summary>Interprets the last result as a GSC boolean (non-zero integer).</summary>
+        internal static bool GetReturnsAsBool() =>
+            Convert.ToInt32(_returnValue) > 0;
+
+        internal static int GetReturnsAsInt() =>
+            Convert.ToInt32(_returnValue);
+
+        internal static float GetReturnsAsFloat() =>
+            Convert.ToSingle(_returnValue);
+
+        internal static string GetReturnsAsString() =>
+            (string)_returnValue;
+
+        internal static Vector3 GetReturnsAsVector3() =>
+            (Vector3)_returnValue;
+
+        /// <summary>
+        /// Reads one value from the engine's script stack. <paramref name="type"/>
+        /// must be the value already reported by <c>GameInterface.Script_GetType</c>
+        /// for the same index — it is not read again, because the type lookup
+        /// and the value read must observe the same stack state.
+        /// </summary>
+        internal static object ReadStackValue(int index, VariableType type)
+        {
+            switch (type)
+            {
+                case VariableType.Entity:
+                    return Entity.GetEntity(GameInterface.Script_GetEntRef(index));
+                case VariableType.String:
+                case VariableType.IString:
+                    return GameInterface.Script_GetString(index);
+                case VariableType.Vector:
+                    GameInterface.Script_GetVector(index, out Vector3 vector);
+                    return vector;
+                case VariableType.Float:
+                    return GameInterface.Script_GetFloat(index);
+                case VariableType.Integer:
+                    return GameInterface.Script_GetInt(index);
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Reads the result left by the last <see cref="Call"/> from return-stack
+        /// index 0. Returns null when the call produced no value. The caller is
+        /// responsible for <c>GameInterface.Script_CleanReturnStack()</c> afterwards.
+        /// </summary>
+        internal static object ReadReturnValue()
+        {
+            if (GameInterface.Notify_NumArgs() != 1)
+            {
+                return null;
+            }
+
+            return ReadStackValue(0, GameInterface.Script_GetType(0));
+        }
 
         private static void CallRaw(uint identifier, params Parameter[] parameters)
         {
+            // GSC expects arguments right-to-left: push them in reverse order.
             for (int index = parameters.Length - 1; index >= 0; --index)
             {
                 parameters[index].PushValue();
@@ -20,31 +99,7 @@
 
             GameInterface.Script_Call((int)identifier, _entRef, parameters.Length);
             SetEntRef(-1);
-            _returnValue = null;
-
-            if (GameInterface.Notify_NumArgs() == 1)
-            {
-                switch (GameInterface.Script_GetType(0))
-                {
-                    case VariableType.Entity:
-                        _returnValue = Entity.GetEntity(GameInterface.Script_GetEntRef(0));
-                        break;
-                    case VariableType.String:
-                    case VariableType.IString:
-                        _returnValue = GameInterface.Script_GetString(0);
-                        break;
-                    case VariableType.Vector:
-                        GameInterface.Script_GetVector(0, out Vector3 vector);
-                        _returnValue = vector;
-                        break;
-                    case VariableType.Float:
-                        _returnValue = GameInterface.Script_GetFloat(0);
-                        break;
-                    case VariableType.Integer:
-                        _returnValue = GameInterface.Script_GetInt(0);
-                        break;
-                }
-            }
+            _returnValue = ReadReturnValue();
 
             GameInterface.Script_CleanReturnStack();
         }

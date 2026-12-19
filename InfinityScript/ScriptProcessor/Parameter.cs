@@ -2,6 +2,14 @@
 {
     using System;
 
+    /// <summary>
+    /// One value on the GSC script stack: a typed wrapper around whatever a
+    /// built-in function takes or returns. Parameters are usually created via
+    /// the implicit conversions (any <c>string</c>, <c>int</c>, <c>float</c>,
+    /// <c>bool</c>, <see cref="Vector3"/>, <see cref="Entity"/> or
+    /// <see cref="HudElem"/> converts automatically) and read back via the
+    /// explicit conversions or <see cref="As{T}"/>.
+    /// </summary>
     public class Parameter
     {
         public Parameter(string v)
@@ -34,13 +42,23 @@
             InternalValue = v;
         }
 
+        /// <summary>A HudElem travels the script stack as its backing entity.</summary>
         public Parameter(HudElem v)
         {
             Type = VariableType.Entity;
             InternalValue = v;
         }
 
-        public Parameter(object v) => InternalValue = v;
+        /// <summary>
+        /// Wraps an arbitrary object. The script-stack type is inferred from
+        /// the runtime type for the known value types; anything else becomes
+        /// an untyped parameter that <see cref="PushValue"/> skips silently.
+        /// </summary>
+        public Parameter(object v)
+        {
+            InternalValue = v;
+            Type = InferType(v);
+        }
 
         internal Parameter(VariableType type, object value)
         {
@@ -48,8 +66,10 @@
             InternalValue = value;
         }
 
+        /// <summary>The GSC variable type used when this parameter is pushed onto the script stack.</summary>
         public VariableType Type { get; }
 
+        /// <summary>True when the parameter carries no value at all.</summary>
         public bool IsNull => InternalValue == null;
 
         internal object InternalValue { get; }
@@ -57,6 +77,7 @@
         public static explicit operator int(Parameter p) =>
             Convert.ToInt32(p.InternalValue);
 
+        /// <summary>GSC booleans are integers: anything non-zero is true.</summary>
         public static explicit operator bool(Parameter p) =>
             Convert.ToInt32(p.InternalValue) > 0;
 
@@ -93,12 +114,30 @@
         public static implicit operator Parameter(bool v) =>
             new Parameter(v ? 1 : 0);
 
-        public T As<T>() =>
-            (T)Convert.ChangeType(InternalValue, typeof(T));
+        /// <summary>
+        /// Converts the stored value to <typeparamref name="T"/>. Values that
+        /// already are of the target type are returned as-is; everything else
+        /// goes through <see cref="Convert.ChangeType"/> (numeric and string
+        /// conversions).
+        /// </summary>
+        public T As<T>()
+        {
+            if (InternalValue is T typed)
+            {
+                return typed;
+            }
+
+            return (T)Convert.ChangeType(InternalValue, typeof(T));
+        }
 
         public override string ToString() =>
             InternalValue.ToString();
 
+        /// <summary>
+        /// Pushes this parameter onto the engine's script stack. Untyped
+        /// parameters (created from an unknown object) push nothing and leave
+        /// the stack untouched — callers must not rely on them.
+        /// </summary>
         internal void PushValue()
         {
             switch (Type)
@@ -113,8 +152,8 @@
                     GameInterface.Script_PushString(Convert.ToString(InternalValue));
                     break;
                 case VariableType.Vector:
-                    Vector3 vector3 = (Vector3)InternalValue;
-                    GameInterface.Script_PushVector(vector3.X, vector3.Y, vector3.Z);
+                    Vector3 vector = (Vector3)InternalValue;
+                    GameInterface.Script_PushVector(vector.X, vector.Y, vector.Z);
                     break;
                 case VariableType.Float:
                     GameInterface.Script_PushFloat(Convert.ToSingle(InternalValue));
@@ -123,6 +162,38 @@
                     GameInterface.Script_PushInt(Convert.ToInt32(InternalValue));
                     break;
             }
+        }
+
+        private static VariableType InferType(object value)
+        {
+            if (value is string)
+            {
+                return VariableType.String;
+            }
+
+            if (value is int || value is bool)
+            {
+                // bool maps to Integer, mirroring the implicit conversion.
+                return VariableType.Integer;
+            }
+
+            if (value is float)
+            {
+                return VariableType.Float;
+            }
+
+            if (value is Vector3)
+            {
+                return VariableType.Vector;
+            }
+
+            if (value is Entity || value is HudElem)
+            {
+                return VariableType.Entity;
+            }
+
+            // Not a known script-stack type; PushValue will skip it.
+            return default(VariableType);
         }
     }
 }

@@ -382,31 +382,13 @@
 
         internal Parameter GetField(int fieldID)
         {
-            Parameter parameter = null;
             GameInterface.Script_GetField(EntRef, fieldID);
-            switch (GameInterface.Script_GetType(0))
-            {
-                case VariableType.Entity:
-                    parameter = GetEntity(GameInterface.Script_GetEntRef(0));
-                    break;
-                case VariableType.String:
-                case VariableType.IString:
-                    parameter = GameInterface.Script_GetString(0);
-                    break;
-                case VariableType.Vector:
-                    GameInterface.Script_GetVector(0, out var vector);
-                    parameter = vector;
-                    break;
-                case VariableType.Float:
-                    parameter = GameInterface.Script_GetFloat(0);
-                    break;
-                case VariableType.Integer:
-                    parameter = GameInterface.Script_GetInt(0);
-                    break;
-            }
-
+            object value = Function.ReadReturnValue();
             GameInterface.Script_CleanReturnStack();
-            return parameter;
+
+            // Null means "no value on the return stack"; anything else is one
+            // of the known script types, wrapped by the inferring constructor.
+            return value == null ? null : new Parameter(value);
         }
     }
 }

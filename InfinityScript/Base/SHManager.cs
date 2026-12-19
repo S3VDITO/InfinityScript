@@ -245,33 +245,8 @@
 
             for (int i = 0; i < numArgs; i++)
             {
-                var ptype = GameInterface.Script_GetType(i);
-                object value = null;
-
-                switch (ptype)
-                {
-                    case VariableType.Integer:
-                        value = GameInterface.Script_GetInt(i);
-                        break;
-                    case VariableType.String:
-                    case VariableType.IString:
-                        value = GameInterface.Script_GetString(i);
-                        break;
-                    case VariableType.Float:
-                        value = GameInterface.Script_GetFloat(i);
-                        break;
-                    case VariableType.Entity:
-                        value = Entity.GetEntity(GameInterface.Script_GetEntRef(i));
-                        break;
-                    case VariableType.Vector:
-                        GameInterface.Script_GetVector(i, out var v);
-                        value = v;
-                        break;
-                    default:
-                        break;
-                }
-
-                paras[i] = new Parameter(ptype, value);
+                VariableType type = GameInterface.Script_GetType(i);
+                paras[i] = new Parameter(type, Function.ReadStackValue(i, type));
             }
 
             return paras;
