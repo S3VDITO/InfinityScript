@@ -50,7 +50,13 @@ static void EarlyInstall(void)
     // engine allocates the asset itself and we patch it in place afterwards, so
     // the engine's own ready-state bookkeeping stays untouched. (The late-bound
     // gsc_hook.dll path needed ReadyHook only because it ran after the fact.)
-    (void)readySite; (void)readyFn;
+    // ReadyHook now only answers for brand-new assets (g_readyIsNew); stock overrides
+    // keep the engine's own ready-state, so this detour is safe to install early.
+    if (readySite[0] == 0xE8 && (readySite + 5 + *(LONG*)(readySite + 1)) == readyFn) {
+        g_origReady = (AssetLoadingFn)readyFn;
+        WriteJump(readySite, (void*)ReadyHook);
+        Log("ready-hook: site %p -> %p", readySite, ReadyHook);
+    }
 
     // Third detour: DB_ReadRawFile, called right after the lookup with the engine's
     // rawfile struct. This is where the script bytes are actually produced, so this
@@ -64,6 +70,7 @@ static void EarlyInstall(void)
     } else {
         Log("read-hook: site not at expected state (%02X)", readSite[0]);
     }
+    InstallLoadScriptHook(base, preferred);
     WriteJump(callSite, (void*)HookFindAsset);
     Log("early: hooks installed (find %p, ready %p, root=%s)", callSite, readySite, g_root);
 }
@@ -84,7 +91,13 @@ BOOL APIENTRY DllMain(HMODULE h, DWORD reason, LPVOID r)
 {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(h);
-        EarlyInstall();
+        // Only the dedicated server gets the detours. The game client (iw5mp.exe) shares
+        // the folder and also loads this proxy for its d3d9 import; for it we must stay
+        // a pure pass-through, otherwise the server-specific call sites are garbage.
+        char exeName[MAX_PATH]; GetModuleFileNameA(NULL, exeName, MAX_PATH);
+        char* leaf = strrchr(exeName, '\\'); leaf = leaf ? leaf + 1 : exeName;
+        if (_stricmp(leaf, "iw5mp_server.exe") == 0)
+            EarlyInstall();
     }
     if (reason == DLL_PROCESS_DETACH && g_log != INVALID_HANDLE_VALUE) { CloseHandle(g_log); g_log = INVALID_HANDLE_VALUE; }
     return TRUE;

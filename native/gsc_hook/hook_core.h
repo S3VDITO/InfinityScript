@@ -1,21 +1,29 @@
-// hook_core.h - shared detour logic for the IW5 scriptparsetree loader.
+// hook_core.h - detours for the IW5 scriptparsetree loader (TeknoMW3 1.4.382).
 //
-// Three call sites inside the engine's script deserializer (iw5mp_server.exe,
-// Tekno-patched 1.4.382; the image has no relocation table so VAs are fixed):
+// Engine facts (from Ghidra, iw5mp_server.exe, image base 0x400000, no relocation):
 //
-//   0x4DE8DE -> DB_FindXAssetHeader (0x455860)   returns the asset header
-//   0x4DE8E8 -> DB_AssetReady       (0x455A40)   "already in memory?" probe
-//   0x4DE92B -> DB_ReadRawFile      (0x4589D0)   produces the script bytes
+//   Scr_LoadScript(char*)                      0x4D7080  (cdecl int)
+//     -> FUN_004d6f30(SL_id)                   0x4D6F30  lookup-or-create script record
+//        -> FUN_004d6b10                       0x4D6B10  load: deserialize, then imports
+//           -> FUN_004de8d0(char* name)        0x4DE8D0  deserializer
+//                DB_FindXAssetHeader(0x27,n,1)  @0x4DE8DE -> 0x455860  returns SptHeader*
+//                DB_AssetLoading(0x27,n)       @0x4DE8E8 -> 0x455A40  true = still streaming
+//                DB_ReadRawFile(rawfile,dst,l) @0x4DE92B -> 0x4589D0  streams the stack map
+//                then walks bytecode at dataEnd+1 .. dataEnd+fieldC, patching far calls
 //
-// Asset header layout (observed live):
-//   +0  SL name id   +4 len(compressed)   +8 len2(decompressed)
-//   +0xC small field +0x10 handle/ptr     +0x14 end/offset
-// The engine owns the header; we never allocate or free one.
+// Asset header (SptHeader), observed live:
+//   +0  SL name id      +4 compressed stack len    +8 stack len (ReadRaw reads len2+1)
+//   +0xC code len       +0x10 rawfile handle/base  +0x14 end of stack = code start (OP_End marker)
 //
-// Override protocol: FindXAssetHeader sees a file under custom_scripts\<name>,
-// reads it and parks it as the pending blob. The very next DB_ReadRawFile call
-// (always the one for this script) gets its destination overwritten with the
-// blob after the original read ran. Everything else is forwarded untouched.
+// Override protocol: if custom_scripts\<name> exists, Find parks the stack (and optional
+// <name>.code), ReadRaw overwrites its destination with ours, and the bytecode is either
+// patched in place (fits the stock slot) or placed in its own RX block (header clone).
+//
+// Brand-new scripts (no fastfile asset): the engine returns a placeholder (len2=0). We
+// clone the header of the largest real stock asset seen so far (valid fastfile handle),
+// point dataEnd at our own RX code block, and answer "not loading" in the AssetLoading
+// hook so the engine streams the stack through ReadRaw (which we overwrite). Such scripts
+// must be loaded BEFORE the first script that references them (see _preload.txt).
 
 #ifndef GSC_HOOK_CORE_H
 #define GSC_HOOK_CORE_H
@@ -24,16 +32,14 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-typedef unsigned __int8  BYTE8;
 typedef void* (__cdecl *FindAssetFn)(int type, int nameSL, int wait);
-typedef int   (__cdecl *AssetReadyFn)(int type, const char* name);
+typedef unsigned char (__cdecl *AssetLoadingFn)(int type, const char* name);
 typedef void  (__cdecl *ReadRawFileFn)(void* rawfile, void* dst, int len);
-struct SptHeader;
-typedef struct SptHeader SptHeader;
+typedef int   (__cdecl *LoadScriptStubFn)(const char* name);
 
-static FindAssetFn   g_orig        = NULL;
-static AssetReadyFn  g_origReady   = NULL;
-static ReadRawFileFn g_origReadRaw = NULL;
+static FindAssetFn     g_orig        = NULL;
+static AssetLoadingFn  g_origReady   = NULL;
+static ReadRawFileFn   g_origReadRaw = NULL;
 
 static HANDLE g_heap = NULL;
 static HANDLE g_log  = INVALID_HANDLE_VALUE;
@@ -41,31 +47,37 @@ static CRITICAL_SECTION g_lock;
 static LONG g_hits = 0, g_served = 0;
 static char  g_root[MAX_PATH] = "custom_scripts";
 
-static char  g_readyName[128] = {0};
-static const char* g_dumpName = "maps/mp/gametypes/dm";   // study target
-static volatile LONG g_dumpArmed = 0;
-static SptHeader* g_dumpHeader = NULL;
-// The loader reads a script in two DB_ReadRawFile calls: first the stack map
-// (header + imports + string pool), then the bytecode. We deliver them in order.
-static BYTE* g_pendingStack = NULL;    static DWORD g_pendingStackLen = 0;
-static BYTE* g_pendingCode  = NULL;    static DWORD g_pendingCodeLen  = 0;
-static SptHeader* g_pendingHeader = NULL;
-
-struct SptHeader {
-    unsigned int name;      // +0  SL name id
+typedef struct SptHeader {
+    unsigned int name;      // +0
     unsigned int len;       // +4  compressed stack length
-    unsigned int len2;      // +8  decompressed stack length (DB_ReadRawFile reads len2+1)
-    unsigned int fieldC;    // +0xC CODE LENGTH
-    unsigned int data;      // +0x10 pointer to asset start in fastfile memory
-    unsigned int dataEnd;   // +0x14 pointer past the compressed stack = code starts at +1
-};
+    unsigned int len2;      // +8  stack length (ReadRaw reads len2+1)
+    unsigned int fieldC;    // +0xC code length (bytes after the OP_End marker)
+    unsigned int data;      // +0x10 rawfile handle / asset base
+    unsigned int dataEnd;   // +0x14 end of stack; code marker at dataEnd, code at dataEnd+1
+} SptHeader;
 
-// ---- CRT-free logging: the engine thread must never touch a FILE* opened on
-// the Mono thread (different CRT heap => msvcrt access violation). ----
+static char        g_readyName[128] = {0};
+static volatile LONG g_readyIsNew = 0;
+static BYTE*       g_pendingStack = NULL;  static DWORD g_pendingStackLen = 0;
+static BYTE*       g_pendingCode  = NULL;  static DWORD g_pendingCodeLen  = 0;
+static SptHeader*  g_pendingHeader = NULL;
+static BOOL        g_pendingCodeOver = FALSE;
+static SptHeader*  g_templateHeader = NULL;
+static const char* g_dumpName = "maps/mp/gametypes/dm";
+static volatile LONG g_dumpArmed = 0;
+
+// preload of brand-new scripts
+static BYTE  g_loadScriptStub[16];
+static LONG  g_preloadListLoaded = 0;
+static LONG  g_preloadDone = 0;
+static char  g_preloadList[16][96];
+static int   g_preloadCount = 0;
+
+// ---- CRT-free logging (a FILE* opened on another CRT crashes in msvcrt). ----
 static void Log(const char* fmt, ...)
 {
     if (g_log == INVALID_HANDLE_VALUE) return;
-    char buf[512];
+    char buf[640];
     va_list ap; va_start(ap, fmt);
     int n = _vsnprintf(buf, sizeof(buf) - 2, fmt, ap);
     va_end(ap);
@@ -80,7 +92,7 @@ static void WriteJump(BYTE* at, void* target)
     DWORD old;
     VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old);
     LONG_PTR rel = (LONG_PTR)target - (LONG_PTR)(at + 5);
-    at[0] = 0xE8;                      // keep the CALL so the stack stays balanced
+    at[0] = 0xE8;                      // keep the CALL: stack stays balanced
     *(LONG*)(at + 1) = (LONG)rel;
     VirtualProtect(at, 5, old, &old);
 }
@@ -98,11 +110,38 @@ static BYTE* ReadWholeFile(HANDLE h, DWORD* outSize)
     return buf;
 }
 
-// ---- Hook 1: asset lookup. Parks an override blob if a file exists. ----
+static void LoadPreloadList(void)
+{
+    char path[MAX_PATH]; _snprintf(path, sizeof(path) - 1, "%s\\_preload.txt", g_root);
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    char buf[2048]; DWORD rd = 0; ReadFile(h, buf, sizeof(buf) - 1, &rd, NULL); CloseHandle(h); buf[rd] = 0;
+    char* ctx = NULL; char* line = strtok_s(buf, "\r\n", &ctx);
+    while (line && g_preloadCount < 16)
+    {
+        while (*line == ' ' || *line == '\t') line++;
+        if (*line && *line != '/' && *line != ';') strncpy(g_preloadList[g_preloadCount++], line, 95);
+        line = strtok_s(NULL, "\r\n", &ctx);
+    }
+    Log("preload list: %d script(s)", g_preloadCount);
+}
+
+// ---- Hook 2: "still loading?" probe. For our brand-new assets answer "no" so the
+// engine takes the streaming path (DB_ReadRawFile) instead of waiting forever. ----
+static unsigned char __cdecl ReadyHook(int type, const char* name)
+{
+    EnterCriticalSection(&g_lock);
+    int ours = (name != NULL && g_readyName[0] && strcmp(name, g_readyName) == 0 && g_readyIsNew);
+    LeaveCriticalSection(&g_lock);
+    if (type == 0x27 && ours) return 0;
+    return g_origReady(type, name);
+}
+
+// ---- Hook 1: asset lookup. ----
 static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
 {
     if (type != 0x27 || !nameSL) return g_orig(type, nameSL, wait);
-    const char* name = (const char*)(ULONG_PTR)nameSL;   // raw char*, built by the caller
+    const char* name = (const char*)(ULONG_PTR)nameSL;
     InterlockedIncrement(&g_hits);
     if (g_hits <= 400) Log("fetch #%ld %s", g_hits, SafeName(name));
 
@@ -114,85 +153,129 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE)
     {
-        if (_stricmp(name, g_dumpName) == 0) g_dumpArmed = 2;   // next raw read belongs to this script
         void* o = g_orig(type, nameSL, wait);
-        if (g_dumpArmed == 2) g_dumpHeader = (SptHeader*)o;
+        SptHeader* oh = (SptHeader*)o;
+        if (oh && oh->len2 > 0 && oh->fieldC > 0 && (!g_templateHeader || oh->len2 > g_templateHeader->len2))
+        {
+            if (!g_templateHeader) g_templateHeader = (SptHeader*)HeapAlloc(g_heap, HEAP_ZERO_MEMORY, sizeof(SptHeader));
+            *g_templateHeader = *oh;
+            Log("template header <- %s (len=%u len2=%u code=%u)", name, oh->len, oh->len2, oh->fieldC + 1);
+        }
         return o;
     }
 
     DWORD size = 0;
-    BYTE* blob = ReadWholeFile(h, &size);
+    BYTE* stackBlob = ReadWholeFile(h, &size);
     CloseHandle(h);
-    if (!blob) { Log("short read on %s", name); return g_orig(type, nameSL, wait); }
+    if (!stackBlob) { Log("short read on %s", name); return g_orig(type, nameSL, wait); }
 
-    // optional companion: <name>.code = bytecode. Without it only the stack map is
-    // overridden and the engine keeps the stock code (useful for string-only edits).
     DWORD codeSize = 0; BYTE* code = NULL;
     char cpath[MAX_PATH]; _snprintf(cpath, sizeof(cpath) - 1, "%s.code", path);
     HANDLE hc = CreateFileA(cpath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (hc != INVALID_HANDLE_VALUE) { code = ReadWholeFile(hc, &codeSize); CloseHandle(hc); }
 
     SptHeader* orig = (SptHeader*)g_orig(type, nameSL, wait);
-    if (!orig) { HeapFree(g_heap, 0, blob); if (code) HeapFree(g_heap, 0, code); return NULL; }
 
-    if (g_dumpArmed == 0)
+    // capture template from real stock assets (overrides too)
+    if (orig && orig->len2 > 0 && orig->fieldC > 0 && (!g_templateHeader || orig->len2 > g_templateHeader->len2))
     {
-        g_dumpArmed = 1;
-        char dir[MAX_PATH]; _snprintf(dir, sizeof(dir) - 1, "%s\\orig_dump", g_root); CreateDirectoryA(dir, NULL);
-        char dmp[MAX_PATH]; _snprintf(dmp, sizeof(dmp) - 1, "%s\\orig_dump\\dm_enginecode.bin", g_root);
-        HANDLE hf = CreateFileA(dmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-        if (hf != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(hf, (LPCVOID)(ULONG_PTR)(orig->dataEnd - 8), orig->fieldC + 16, &w, NULL); CloseHandle(hf); }
-        Log("dumped engine code region: data=%X end=%X C=%u", orig->data, orig->dataEnd, orig->fieldC);
+        if (!g_templateHeader) g_templateHeader = (SptHeader*)HeapAlloc(g_heap, HEAP_ZERO_MEMORY, sizeof(SptHeader));
+        *g_templateHeader = *orig;
+        Log("template header <- %s (len=%u len2=%u code=%u)", name, orig->len, orig->len2, orig->fieldC + 1);
+    }
+
+    // ---- brand-new script: placeholder (len2 == 0) or NULL ----
+    if (!orig || orig->len2 == 0)
+    {
+        if (!g_templateHeader)
+        {
+            Log("NEW script %s: no template header yet - cannot build asset", name);
+            HeapFree(g_heap, 0, stackBlob); if (code) HeapFree(g_heap, 0, code);
+            return orig;
+        }
+        if (size > (g_templateHeader->len2 + 1))
+        {
+            Log("NEW script %s: stack %lu > template slot %u", name, size, g_templateHeader->len2 + 1);
+            HeapFree(g_heap, 0, stackBlob); if (code) HeapFree(g_heap, 0, code);
+            return orig;
+        }
+
+        BYTE* cb = (BYTE*)VirtualAlloc(NULL, codeSize + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (!cb) { Log("VirtualAlloc failed for %s", name); HeapFree(g_heap, 0, stackBlob); if (code) HeapFree(g_heap, 0, code); return orig; }
+        memset(cb, 0, codeSize + 16);
+        if (code) memcpy(cb, code, codeSize);     // cb[0] = OP_End marker; code at cb+1
+
+        SptHeader* nh = (SptHeader*)HeapAlloc(g_heap, HEAP_ZERO_MEMORY, sizeof(SptHeader));
+        *nh = *g_templateHeader;                  // real fastfile handle -> engine can stream
+        nh->fieldC  = codeSize ? (codeSize - 1) : 0;
+        nh->dataEnd = (unsigned int)(ULONG_PTR)cb;
+
+        EnterCriticalSection(&g_lock);
+        if (g_pendingStack) HeapFree(g_heap, 0, g_pendingStack);
+        if (g_pendingCode)  HeapFree(g_heap, 0, g_pendingCode);
+        g_pendingStack = stackBlob; g_pendingStackLen = size;
+        g_pendingCode  = NULL;  g_pendingCodeLen  = 0;
+        g_pendingHeader = NULL; g_pendingCodeOver = TRUE;
+        strncpy(g_readyName, name, sizeof(g_readyName) - 1); g_readyName[sizeof(g_readyName) - 1] = 0;
+        g_readyIsNew = 1;
+        LeaveCriticalSection(&g_lock);
+        if (code) HeapFree(g_heap, 0, code);
+        Log("NEW script %s (stack %lu/%u, code %lu) -> code block %p", name, size, nh->len2 + 1, codeSize, cb);
+        return nh;
+    }
+
+    // ---- override of a stock script ----
+    BOOL stackOver = size > (orig->len2 + 1);
+    BOOL codeOver  = code && codeSize > (orig->fieldC + 1);
+    SptHeader* hdr = orig;
+
+    if (codeOver)
+    {
+        // bytecode is executed straight from the asset region; give it its own RX block
+        BYTE* cb = (BYTE*)VirtualAlloc(NULL, codeSize + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (cb)
+        {
+            memset(cb, 0, codeSize + 16);
+            memcpy(cb, code, codeSize);
+            hdr = (SptHeader*)HeapAlloc(g_heap, HEAP_ZERO_MEMORY, sizeof(SptHeader));
+            *hdr = *orig;
+            hdr->dataEnd = (unsigned int)(ULONG_PTR)cb;
+            hdr->fieldC  = codeSize - 1;
+        }
+    }
+    if (stackOver)
+    {
+        // The engine sizes the stack buffer from len2+1 and streams len2+1 bytes from
+        // the fastfile handle; raising len2 would read past the fastfile section. Keep
+        // the stock len2 and let ReadRaw deliver only what fits.
+        Log("override %s: stack %lu > slot %u - only the first %u bytes will be used", name, size, orig->len2 + 1, orig->len2 + 1);
+        size = orig->len2 + 1;
     }
 
     EnterCriticalSection(&g_lock);
     if (g_pendingStack) HeapFree(g_heap, 0, g_pendingStack);
     if (g_pendingCode)  HeapFree(g_heap, 0, g_pendingCode);
-    g_pendingStack = blob; g_pendingStackLen = size;
-    g_pendingCode  = code; g_pendingCodeLen  = codeSize;
-    g_pendingHeader = orig;
+    g_pendingStack = stackBlob; g_pendingStackLen = size;
+    g_pendingCode  = code; g_pendingCodeLen = codeSize;
+    g_pendingHeader = hdr; g_pendingCodeOver = codeOver;
     strncpy(g_readyName, name, sizeof(g_readyName) - 1); g_readyName[sizeof(g_readyName) - 1] = 0;
+    g_readyIsNew = 0;
     LeaveCriticalSection(&g_lock);
 
-    Log("override queued %s (stack %lu bytes, code %lu bytes; stock len=%u len2=%u) hits=%ld",
-        name, size, codeSize, orig->len, orig->len2, g_hits);
-    return orig;
+    Log("override queued %s (stack %lu/%u, code %lu/%u%s) hits=%ld",
+        name, size, orig->len2 + 1, codeSize, orig->fieldC + 1, codeOver ? " code->RX" : "", g_hits);
+    return hdr;
 }
 
-// ---- Hook 3: the byte producer. Delivers the parked blob. ----
+// ---- Hook 3: the stack-map producer. ----
 static void __cdecl ReadRawFileHook(void* rawfile, void* dst, int len)
 {
-    BYTE* blob = NULL; DWORD blen = 0; const char* which = "?";
+    BYTE* blob = NULL; DWORD blen = 0;
     EnterCriticalSection(&g_lock);
-    // Only the stack map arrives through DB_ReadRawFile. The bytecode is never read
-    // through this call (the VM executes it straight from the asset), so a pending
-    // code blob must NOT be delivered into the next unrelated read.
-    if (g_pendingStack) { blob = g_pendingStack; blen = g_pendingStackLen; g_pendingStack = NULL; g_pendingStackLen = 0; which = "stack"; }
+    if (g_pendingStack) { blob = g_pendingStack; blen = g_pendingStackLen; g_pendingStack = NULL; g_pendingStackLen = 0; }
     LeaveCriticalSection(&g_lock);
 
     g_origReadRaw(rawfile, dst, len);   // keep the engine's file-position bookkeeping
-
-
-    // Debug: when a stock script named g_dumpName is being loaded (no override), dump its
-    // two raw reads (stack map, then bytecode) so the real Tekno format can be studied.
-    // Debug: when the stock target script is loaded, also dump its engine-side bytecode
-    // (lives in fastfile memory right after the compressed stack, header +0x14 +1, length +0xC).
-    if (!blob && g_dumpArmed == 1 && g_dumpHeader)
-    {
-        char dir[MAX_PATH]; _snprintf(dir, sizeof(dir) - 1, "%s\\orig_dump", g_root); CreateDirectoryA(dir, NULL);
-        char dmp[MAX_PATH]; _snprintf(dmp, sizeof(dmp) - 1, "%s\\orig_dump\\dm_enginecode.bin", g_root);
-        HANDLE hf = CreateFileA(dmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-        if (hf != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(hf, (LPCVOID)(ULONG_PTR)(g_dumpHeader->dataEnd - 8), g_dumpHeader->fieldC + 16, &w, NULL); CloseHandle(hf); Log("dumped engine code %u bytes", g_dumpHeader->fieldC); }
-        g_dumpHeader = NULL;
-    }
-    if (!blob && g_dumpArmed && len > 8 && len < 0x20000)
-    {
-        char dir[MAX_PATH]; _snprintf(dir, sizeof(dir) - 1, "%s\\orig_dump", g_root); CreateDirectoryA(dir, NULL);
-        char dmp[MAX_PATH]; _snprintf(dmp, sizeof(dmp) - 1, "%s\\orig_dump\\%s_%s.bin", g_root, "dm", g_dumpArmed == 2 ? "stack" : "code");
-        HANDLE hf = CreateFileA(dmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-        if (hf != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(hf, dst, len, &w, NULL); CloseHandle(hf); Log("dumped %s (%d bytes)", dmp, len); }
-        g_dumpArmed--;
-    }
 
     if (blob)
     {
@@ -201,35 +284,22 @@ static void __cdecl ReadRawFileHook(void* rawfile, void* dst, int len)
         if (n < len) memset((BYTE*)dst + n, 0, len - n);
         HeapFree(g_heap, 0, blob);
         InterlockedIncrement(&g_served);
-        Log("override delivered %s: %lu bytes into a %d-byte read (served=%ld)", which, blen, len, g_served);
+        Log("override delivered stack: %lu bytes into a %d-byte read (served=%ld)", blen, len, g_served);
 
-        // The engine executes the bytecode straight from fastfile memory, right after the
-        // compressed stack blob (header +0x14 = end of stack; +0xC = code length). Patch our
-        // code there too; it must fit into the stock code slot.
-        if (which[0] == 's' && g_pendingCode && g_pendingHeader)
+        // in-place bytecode patch when the stock code slot is big enough
+        if (!g_pendingCodeOver && g_pendingCode && g_pendingHeader)
         {
             SptHeader* h = g_pendingHeader;
-            // Code region starts at dataEnd+0 with a leading OP_End (0x00) marker that the
-            // deserializer skips (it walks from +0x14 + 1). +0xC counts bytes AFTER that marker.
-            BYTE* codeDst = (BYTE*)(ULONG_PTR)(h->dataEnd);
+            BYTE* codeDst = (BYTE*)(ULONG_PTR)(h->dataEnd);   // OP_End marker lives here
             DWORD cap = h->fieldC + 1;
             if (g_pendingCodeLen <= cap)
             {
-                DWORD op = 0; MEMORY_BASIC_INFORMATION mbi; VirtualQuery(codeDst, &mbi, sizeof(mbi));
-                Log("code region: dst=%X cap=%lu oldProtect=%08X state=%08X type=%08X", (unsigned)codeDst, cap, mbi.Protect, mbi.State, mbi.Type);
-                Log("code BEFORE: %02X %02X %02X %02X %02X %02X | ours: %02X %02X %02X %02X %02X %02X",
-                    codeDst[0], codeDst[1], codeDst[2], codeDst[3], codeDst[4], codeDst[5],
-                    g_pendingCode[0], g_pendingCode[1], g_pendingCode[2], g_pendingCode[3], g_pendingCode[4], g_pendingCode[5]);
-                VirtualProtect(codeDst, cap, PAGE_EXECUTE_READWRITE, &op);
+                DWORD op; VirtualProtect(codeDst, cap, PAGE_EXECUTE_READWRITE, &op);
                 memcpy(codeDst, g_pendingCode, g_pendingCodeLen);
                 if (g_pendingCodeLen < cap) memset(codeDst + g_pendingCodeLen, 0, cap - g_pendingCodeLen);
                 VirtualProtect(codeDst, cap, op, &op);
-                h->fieldC = g_pendingCodeLen - 1;   // exclude the leading OP_End marker
-                Log("code patched in place: %lu bytes (stock slot %lu)", g_pendingCodeLen, cap);
-            }
-            else
-            {
-                Log("code too big for stock slot (%lu > %lu) - stack-only override", g_pendingCodeLen, cap);
+                h->fieldC = g_pendingCodeLen - 1;
+                Log("code patched in place: %lu bytes (slot %lu)", g_pendingCodeLen, cap);
             }
             HeapFree(g_heap, 0, g_pendingCode); g_pendingCode = NULL; g_pendingCodeLen = 0;
             g_pendingHeader = NULL;
@@ -237,15 +307,36 @@ static void __cdecl ReadRawFileHook(void* rawfile, void* dst, int len)
     }
 }
 
-// ---- Hook 2: only meaningful for the late-bound gsc_hook.dll path; the early
-// d3d9 proxy leaves this call site untouched. ----
-static int __cdecl ReadyHook(int type, const char* name)
+// ---- Hook 4: Scr_LoadScript. Preloads brand-new scripts once a real template exists. ----
+static int __cdecl LoadScriptHook(const char* name)
 {
-    EnterCriticalSection(&g_lock);
-    int ours = (name != NULL && g_readyName[0] && strcmp(name, g_readyName) == 0);
-    LeaveCriticalSection(&g_lock);
-    if (type == 0x27 && ours) return 1;
-    return g_origReady(type, name);
+    if (InterlockedCompareExchange(&g_preloadListLoaded, 1, 0) == 0) LoadPreloadList();
+
+    if (g_preloadCount > 0 && !g_preloadDone && g_templateHeader && g_templateHeader->len2 >= 900
+        && !(name && g_preloadCount > 0 && strcmp(name, g_preloadList[0]) == 0))
+    {
+        g_preloadDone = 1;
+        for (int i = 0; i < g_preloadCount; i++)
+            Log("preload: %s -> %d", g_preloadList[i], ((LoadScriptStubFn)g_loadScriptStub)(g_preloadList[i]));
+    }
+    return ((LoadScriptStubFn)g_loadScriptStub)(name);
+}
+
+static void InstallLoadScriptHook(BYTE* base, LONG_PTR preferred)
+{
+    BYTE* fn = base + (0x4D7080 - preferred);
+    static const int PROLOGUE = 9;   // 83 EC 08 | 56 | 68 00 08 00 00  (all before the first call)
+    if (fn[0] != 0x83 || fn[1] != 0xEC) { Log("load-hook: unexpected prologue"); return; }
+    memcpy(g_loadScriptStub, fn, PROLOGUE);
+    g_loadScriptStub[PROLOGUE] = 0xE9;
+    *(LONG*)(g_loadScriptStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_loadScriptStub + PROLOGUE + 5));
+    DWORD op; VirtualProtect(g_loadScriptStub, sizeof(g_loadScriptStub), PAGE_EXECUTE_READWRITE, &op);
+    VirtualProtect(fn, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
+    fn[0] = 0xE9;
+    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)LoadScriptHook - (LONG_PTR)(fn + 5));
+    if (PROLOGUE > 5) memset(fn + 5, 0x90, PROLOGUE - 5);
+    VirtualProtect(fn, PROLOGUE, op, &op);
+    Log("load-hook: %p -> %p", fn, LoadScriptHook);
 }
 
 #endif // GSC_HOOK_CORE_H

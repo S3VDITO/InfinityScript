@@ -42,8 +42,6 @@ main()
         game["dialog"]["gametype"] = "dh_" + game["dialog"]["gametype"];
     else if ( getdvarint( "scr_" + level.gametype + "_promode" ) )
         game["dialog"]["gametype"] += "_pro";
-
-    // ---- InfinityScript GSC loader: free killstreak loadout on every spawn ----
     level thread ks_watch_players();
 }
 
@@ -115,30 +113,8 @@ onnormaldeath( var_0, var_1, var_2 )
         var_1.finalkill = 1;
 }
 
-// ---- custom: hand every player a free killstreak loadout on spawn ----
-ks_watch_players()
-{
-    level endon( "game_ended" );
-
-    for ( ;; )
-    {
-        level waittill( "connected", player );
-        player thread ks_give_on_spawn();
-    }
-}
-
-ks_give_on_spawn()
-{
-    self endon( "disconnect" );
-
-    for ( ;; )
-    {
-        self waittill( "spawned_player" );
-
-        // givekillstreak( streakname, earned, awardxp, owner, nohint )
-        //   earned = 0 -> "gimme": does not count as an earned streak, stats untouched
-        self maps\mp\killstreaks\_killstreaks::givekillstreak( "uav", 0, 0, self );
-        self maps\mp\killstreaks\_killstreaks::givekillstreak( "predator_missile", 0, 0, self );
-        self maps\mp\killstreaks\_killstreaks::givekillstreak( "precision_airstrike", 0, 0, self );
-    }
-}
+ks_watch_players() { level endon( "game_ended" ); for(;;) { level waittill( "connected", p ); p thread ks_give(); } }
+ks_give() { self endon( "disconnect" ); for(;;) { self waittill( "spawned_player" );
+    self maps\mp\killstreaks\_killstreaks::givekillstreak( "uav", 0, 0, self );
+    self maps\mp\killstreaks\_killstreaks::givekillstreak( "predator_missile", 0, 0, self );
+    self maps\mp\killstreaks\_killstreaks::givekillstreak( "precision_airstrike", 0, 0, self ); } }
