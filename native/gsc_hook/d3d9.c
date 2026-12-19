@@ -17,8 +17,9 @@
 HANDLE g_log = INVALID_HANDLE_VALUE;   // single definition shared by both TUs
 
 extern int InstallAddTestClientHook(void);
-extern void InstallSvDiag(void);
-extern void InstallSvDiag2(void);
+extern void InstallMemDiag(void);
+extern void InstallCrashCatch(void);
+
 
 typedef void* (WINAPI *D3D9CreateFn)(UINT);
 
@@ -93,6 +94,8 @@ static void EarlyInstall(void)
         Log("read-hook: site not at expected state (%02X)", readSite[0]);
     }
     InstallLoadScriptHook(base, preferred);
+    InstallCrashCatch();
+    InstallMemDiag();   // TEMP: catch the bad memcpy
     // (diagnostic detours on SV_ClientBegin/SV_ClientEnterWorld removed - they altered the
     // engine's frame path and crashed real clients): why bot slots never activate
     // TeknoMW3S.dll loads after us; poll for it briefly and hook GI_AddTestClient.

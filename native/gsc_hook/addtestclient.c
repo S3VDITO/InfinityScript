@@ -38,22 +38,31 @@
 #define SV_USERINFO_CHANGED 0x4E6760
 
 typedef void (__cdecl *ScrAddEntityFn)(int entnum, int unknown);
+typedef void (__cdecl *EnterWorldFn)(void* client, void* userinfo);
+typedef const char* (__cdecl *ClientBeginFn)(int clientNum, unsigned short seq);
+#define SV_ENTER_WORLD 0x4E6E10
+#define SV_CLIENT_BEGIN 0x477CA0
+#define NETCHAN_SETUP 0x4D1AF0
+// Netchan_Setup @ 0x4D1AF0, as called by SV_DirectConnect @ 0x4E899D:
+//   (sock=4, netchan=client+0x18, netadr=client+0x41C94 [7 dwords], EBP, client+0x21494,
+//    0x20000, client+0x41494, 0x800); chan[0x12] = message buffer (NULL = crash on transmit).
+typedef void (__cdecl *NetchanSetupFn)(int sock, void* chan, void* adr, int a4, int a5, int a6, int a7, int a8, int a9, int a10, int a11, int a12, int a13);
 typedef int  (__cdecl *UserinfoChangedFn)(void* client, const char* userinfo, char allow);
 
 static int g_testClientCounter = 0;
 static unsigned char g_isBot[64];
+static volatile LONG g_botNeedsEnter[64];
 #define SVS_TIME 0x049EB680
-#define SV_FRAME 0x4E26A0
-typedef void (__cdecl *SvFrameFn)(int msec);
-static BYTE g_svFrameStub[32];
 
-static void __cdecl SvFrameHook(int msec)
+
+// Bot keeper: a bot never sends packets, so nothing in the engine ever advances its slot
+// past CS_CONFIGURING (3) - a real client would send "client_begin". Poll the bot slots and
+// play that part. Runs on its own thread, only touching client struct fields (no detours).
+static DWORD WINAPI BotKeeperThread(LPVOID param)
 {
-    ((SvFrameFn)g_svFrameStub)(msec);   // run the engine's frame first...
-
-    // ...then repair what it did to bot slots. Inside SV_Frame the engine runs the
-    // packet/config path for every slot with state >= 3; for a client that never sends
-    // anything it re-runs SV_ClientBegin and sets state 3 (CS_CONFIGURING) every frame.
+    for (;;)
+    {
+        Sleep(50);
     BYTE* clients = (BYTE*)SVS_CLIENTS;
     int maxc = *(int*)SVS_MAXCLIENTS; if (maxc > 64) maxc = 64;
     int now = *(int*)SVS_TIME;
@@ -62,33 +71,49 @@ static void __cdecl SvFrameHook(int msec)
         if (!g_isBot[i]) continue;
         BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
         int st = *(int*)cl;
+        static LONG tick = 0;
+        if (InterlockedIncrement(&tick) % 120 == 0)
+            Log("addtestclient: keeper slot %d state=%d name='%s' gsMsg=%d lastCmd=%d", i, st, (char*)(cl + 0x41C94), *(int*)(cl + 0x10), *(int*)(cl + 0x20E80));
         if (st == 0) { g_isBot[i] = 0; continue; }          // dropped: forget it
         *(int*)(cl + 0x2146C) = now;
         *(int*)(cl + 0x21464) = now;
         *(int*)(cl + 0x21468) = now;
-        if (st == 3) *(int*)cl = 5;                          // back to CS_ACTIVE
+        if (st == 3) g_botNeedsEnter[i] = 1;   // handled on the main thread (SV_ClientBegin hook)
     }
+    }
+    return 0;
 }
 
-static void InstallSvFrameHook(void)
+static BYTE g_clientBeginStub[32];
+typedef const char* (__cdecl *ClientBeginRawFn)(int clientNum, unsigned short seq);
+
+static const char* __cdecl ClientBeginHook(int clientNum, unsigned short seq)
 {
-    BYTE* fn = (BYTE*)SV_FRAME;
-    static const int PROLOGUE = 11;   // 53 | 33 DB | 83 3D 8C B6 9E 04 03
-    memcpy(g_svFrameStub, fn, PROLOGUE);
-    g_svFrameStub[PROLOGUE] = 0xE9;
-    *(LONG*)(g_svFrameStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_svFrameStub + PROLOGUE + 5));
-    DWORD op; VirtualProtect(g_svFrameStub, sizeof(g_svFrameStub), PAGE_EXECUTE_READWRITE, &op);
+    const char* r = ((ClientBeginRawFn)g_clientBeginStub)(clientNum, seq);
+    if (r == NULL && clientNum >= 0 && clientNum < 64 && g_isBot[clientNum] && InterlockedExchange(&g_botNeedsEnter[clientNum], 0) == 1)
+    {
+        BYTE* cl = (BYTE*)SVS_CLIENTS + (size_t)clientNum * CLIENT_STRIDE;
+        ((EnterWorldFn)SV_ENTER_WORLD)(cl, (char*)(cl + 0x670));
+        Log("addtestclient: re-entered world for bot %d on game thread -> state %d", clientNum, *(int*)cl);
+    }
+    return r;
+}
+
+static void InstallClientBeginHook(void)
+{
+    BYTE* fn = (BYTE*)SV_CLIENT_BEGIN;
+    static const int PROLOGUE = 10;   // 81 EC 04 04 00 00 | 53 55 56 57
+    memcpy(g_clientBeginStub, fn, PROLOGUE);
+    g_clientBeginStub[PROLOGUE] = 0xE9;
+    *(LONG*)(g_clientBeginStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_clientBeginStub + PROLOGUE + 5));
+    DWORD op; VirtualProtect(g_clientBeginStub, sizeof(g_clientBeginStub), PAGE_EXECUTE_READWRITE, &op);
     VirtualProtect(fn, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
     fn[0] = 0xE9;
-    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)SvFrameHook - (LONG_PTR)(fn + 5));
+    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)ClientBeginHook - (LONG_PTR)(fn + 5));
     memset(fn + 5, 0x90, PROLOGUE - 5);
     VirtualProtect(fn, PROLOGUE, op, &op);
-    Log("addtestclient: SV_Frame hook installed");
+    Log("addtestclient: SV_ClientBegin hook installed");
 }
-#define SV_ENTER_WORLD 0x4E6E10
-#define SV_CLIENT_BEGIN 0x477CA0
-typedef void (__cdecl *EnterWorldFn)(void* client, void* userinfo);
-typedef const char* (__cdecl *ClientBeginFn)(int clientNum, unsigned short seq);
 
 static void BuildUserinfo(char* dst, size_t cap, int n)
 {
@@ -106,6 +131,20 @@ static void __cdecl GscAddTestClient(void)
     BYTE* clients = (BYTE*)SVS_CLIENTS;
     int maxc = *(int*)SVS_MAXCLIENTS;
     if (maxc <= 0 || maxc > 64) maxc = 18;
+
+    // Heal pass (we are on the game/VM thread here, which is where EnterWorld must run):
+    // any bot slot the engine parked at CS_CONFIGURING gets its "client_begin".
+    for (int k = 0; k < maxc; k++)
+    {
+        if (!g_isBot[k]) continue;
+        BYTE* bcl = clients + (size_t)k * CLIENT_STRIDE;
+        if (*(int*)bcl == 3)
+        {
+            ((EnterWorldFn)SV_ENTER_WORLD)(bcl, (char*)(bcl + 0x670));
+            InterlockedExchange(&g_botNeedsEnter[k], 0);
+            Log("addtestclient: heal: EnterWorld bot %d -> state %d", k, *(int*)bcl);
+        }
+    }
 
     for (int i = 0; i < maxc; i++)
     {
@@ -129,6 +168,19 @@ static void __cdecl GscAddTestClient(void)
         memset(cl + CL_USERINFO, 0, 0x80);
         strncpy((char*)(cl + CL_USERINFO), userinfo, 0x7F);
 
+        // netadr_t (7 dwords) built on the stack: NA_LOOPBACK so Netchan_Transmit takes the
+        // loopback branch (FUN_004D2210) instead of a real socket send to 0.0.0.0:0.
+        int adr[7] = { 2, 0, 0, 0, 0, 0, 0 };   // type = NA_LOOPBACK
+        // Netchan (client+0x18, 0x630 bytes): gives the channel a real message buffer.
+        ((NetchanSetupFn)NETCHAN_SETUP)(4, cl + 0x18, adr, 0, 0, 0, 0, 0, 0,
+                                         (int)(cl + 0x21494), 0x20000, (int)(cl + 0x41494), 0x800);
+
+        // Fields the userinfo parser (SV_HandleConnect) would normally fill from \rate, \snaps...
+        // SV_SendClientMessages divides by client->rate (0x2148C) - a zero crashes with #DE.
+        *(int*)(cl + 0x2148C) = 25000;                 // rate
+        *(int*)(cl + 0x21490) = 20;                   // snaps (also the "XUID set" check)
+        *(int*)(cl + 0x21494) = 0x7FFFFFFF;           // maxsnapshots?
+
         // client->name lives at +0x41C94 (SV_Status prints piVar8[0x8207] with piVar8=client+0x21478).
         memset(cl + 0x41C94, 0, 0x40);
         _snprintf((char*)(cl + 0x41C94), 0x3F, "bot%d", g_testClientCounter);
@@ -139,7 +191,9 @@ static void __cdecl GscAddTestClient(void)
         //   state = 3 (configuring), lastPacketTime/gamestate fields = svs.time
         //   client+0x10 = 0 (gamestate message seq), +0x20E80 = -1
         // then SV_HandleConnect's step for a primed client: SV_ClientEnterWorld -> CS_ACTIVE.
-        const char* reason = ((ClientBeginFn)SV_CLIENT_BEGIN)(i, 0);
+        static LONG cbHookDone = 0;
+        if (InterlockedCompareExchange(&cbHookDone, 1, 0) == 0) InstallClientBeginHook();
+        const char* reason = ClientBeginHook(i, 0);
         if (reason != NULL)
         {
             Log("addtestclient: ClientBegin refused slot %d: %s", i, reason);
@@ -177,7 +231,7 @@ int InstallAddTestClientHook(void)
     DWORD op; VirtualProtect(slot, 4, PAGE_READWRITE, &op);
     *slot = (DWORD)(void*)GscAddTestClient;
     VirtualProtect(slot, 4, op, &op);
-    static LONG frameHookDone = 0;
-    if (InterlockedCompareExchange(&frameHookDone, 1, 0) == 0) InstallSvFrameHook();
+    static LONG keeperStarted = 0;
+    if (InterlockedCompareExchange(&keeperStarted, 1, 0) == 0) { CreateThread(NULL, 0, BotKeeperThread, NULL, 0, NULL); Log("addtestclient: keeper thread started"); }
     return (int)*slot;
 }
