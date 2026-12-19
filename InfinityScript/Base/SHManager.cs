@@ -27,6 +27,11 @@
             try
             {
                 ScriptProcessor.RunAll(script => script.RunFrame());
+
+                // Timers and notifies are global and must be processed once per frame,
+                // not once per loaded script.
+                Notifiable.ProcessTimers();
+                Notifiable.ProcessNotifications();
             }
             catch (Exception ex)
             {
@@ -99,10 +104,19 @@
                     ScriptProcessor.RunAll(script => script.OnStartGameType());
                     break;
                 case CallType.PlayerConnect:
+                    // The slot may have been used by a previous player: drop their script fields.
+                    entity.ClearAllFields();
+
+                    if (!BaseScript.Players.Contains(entity))
+                    {
+                        BaseScript.Players.Add(entity);
+                    }
+
                     ScriptProcessor.RunAll(script => script.OnPlayerConnecting(entity));
                     break;
                 case CallType.PlayerDisconnect:
                     ScriptProcessor.RunAll(script => script.OnPlayerDisconnect(entity));
+                    BaseScript.Players.Remove(entity);
                     break;
                 case CallType.PlayerDamage:
                     if (paras[6].IsNull)
@@ -145,22 +159,8 @@
                 return;
             }
 
-            if (GameInterface.Script_GetObjectType(entity) == 21)
-            {
-                var entRef = GameInterface.Script_ToEntRef(entity);
-                var entObj = Entity.GetEntity(entRef);
-
-                entObj.HandleNotify(entity, type, paras);
-            }
-            else if (GameInterface.Script_GetObjectType(entity) == 24)
-            {
-                var entRef = GameInterface.Script_GetTempEntRef();
-                var entObj = Entity.GetEntity(entRef);
-
-                entObj.HandleNotify(entity, type, paras);
-            }
-
-            ScriptProcessor.RunAll(script => script.HandleNotify(GameInterface.Script_ToEntRef(entity), type, paras));
+            // Queued once globally; dispatched to Notifiable.Notified subscribers in RunFrame.
+            Notifiable.QueueNotify(GameInterface.Script_ToEntRef(entity), type, paras);
         }
 
         public static bool HandleServerCommand(string commandName)
@@ -176,7 +176,7 @@
 
             ScriptProcessor.RunAll(script =>
             {
-                eat = script.OnServerCommand(commandName.ToLowerInvariant(), args);
+                eat |= script.OnServerCommand(commandName.ToLowerInvariant(), args);
             });
 
             return eat;
@@ -196,7 +196,7 @@
 
             ScriptProcessor.RunAll(script =>
             {
-                handled = script.OnClientCommand(entObj, commandName.ToLowerInvariant(), args);
+                handled |= script.OnClientCommand(entObj, commandName.ToLowerInvariant(), args);
             });
 
             return handled;

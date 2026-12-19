@@ -2,7 +2,6 @@
 {
     using System;
     using System.Collections;
-    using System.Diagnostics;
 
     public static class ThreadScript
     {
@@ -67,9 +66,7 @@
                     return;
                 }
 
-                var returnType = endonFunc.Method.ReturnType;
-
-                if (!(bool)endonFunc.DynamicInvoke(entRef, notify, paras))
+                if (!endonFunc(entRef, notify, paras))
                 {
                     Notifiable.Notified -= NotifyWaiter;
                     threadActive = false;
@@ -80,11 +77,13 @@
             Notifiable.Notified += NotifyWaiter;
         }
 
+        // All waits use game time (GetTime, ms), not wall-clock time, so they stay in sync
+        // with the server when it hitches or is paused.
         public static IEnumerator Wait(float time)
         {
-            Stopwatch watch = Stopwatch.StartNew();
+            int endTime = GSCFunctions.GetTime() + (int)(time * 1000);
 
-            while (watch.Elapsed.TotalSeconds < time)
+            while (GSCFunctions.GetTime() < endTime)
             {
                 yield return 0;
             }
@@ -92,9 +91,9 @@
 
         public static IEnumerator WaitForFrame()
         {
-            Stopwatch watch = Stopwatch.StartNew();
+            int endTime = GSCFunctions.GetTime() + 50;
 
-            while (watch.Elapsed.TotalSeconds < 0.0500000007450581)
+            while (GSCFunctions.GetTime() < endTime)
             {
                 yield return 0;
             }
@@ -210,28 +209,18 @@
                 }
             }
 
-            Stopwatch watch = Stopwatch.StartNew();
-            TimeSpan elapsed;
+            int endTime = GSCFunctions.GetTime() + (time * 1000);
 
             Notifiable.Notified += NotifyWaiter;
 
-            while (isWait)
+            while (isWait && GSCFunctions.GetTime() < endTime)
             {
-                elapsed = watch.Elapsed;
-                if (elapsed.TotalSeconds < time)
-                {
-                    yield return 0;
-                }
-                else
-                {
-                    break;
-                }
+                yield return 0;
             }
 
-            elapsed = watch.Elapsed;
-
-            if (elapsed.TotalSeconds >= time)
+            if (isWait)
             {
+                Notifiable.Notified -= NotifyWaiter;
                 result?.Invoke("timeout");
             }
             else
@@ -375,28 +364,18 @@
                 }
             }
 
-            Stopwatch watch = Stopwatch.StartNew();
-            TimeSpan elapsed;
+            int endTime = GSCFunctions.GetTime() + (time * 1000);
 
             Notifiable.Notified += NotifyWaiter;
 
-            while (isWait)
+            while (isWait && GSCFunctions.GetTime() < endTime)
             {
-                elapsed = watch.Elapsed;
-                if (elapsed.TotalSeconds < time)
-                {
-                    yield return 0;
-                }
-                else
-                {
-                    break;
-                }
+                yield return 0;
             }
 
-            elapsed = watch.Elapsed;
-
-            if (elapsed.TotalSeconds >= time)
+            if (isWait)
             {
+                Notifiable.Notified -= NotifyWaiter;
                 result?.Invoke("timeout");
             }
             else

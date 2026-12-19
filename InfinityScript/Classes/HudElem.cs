@@ -442,7 +442,7 @@ namespace InfinityScript
         }
 
         public static HudElem GetHudElem(int entRef) =>
-            new HudElem(new Entity(entRef));
+            new HudElem(Entity.GetEntity(entRef));
 
         public Parameter GetField(string name) => Entity.GetField(name);
 

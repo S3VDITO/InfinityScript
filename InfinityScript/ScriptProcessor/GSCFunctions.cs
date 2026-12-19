@@ -717,22 +717,31 @@
 
         public static Entity[] GetEntArray(string name = "", string key = "")
         {
+            Func<Entity, string> getValue;
+
+            switch (key)
+            {
+                case "targetname":
+                    getValue = ent => ent.TargetName;
+                    break;
+                case "target":
+                    getValue = ent => ent.Target;
+                    break;
+                case "classname":
+                    getValue = ent => ent.Classname;
+                    break;
+                default:
+                    return new Entity[0];
+            }
+
             List<Entity> ents = new List<Entity>();
             for (int i = 0; i < 2048; i++)
             {
-                if (key == "targetname")
+                Entity ent = Entity.GetEntity(i);
+
+                if (getValue(ent) == name)
                 {
-                    if (Entity.GetEntity(i).TargetName == name)
-                    {
-                        ents.Add(Entity.GetEntity(i));
-                    }
-                }
-                else if (key == "target")
-                {
-                    if (Entity.GetEntity(i).TargetName == name)
-                    {
-                        ents.Add(Entity.GetEntity(i));
-                    }
+                    ents.Add(ent);
                 }
             }
 

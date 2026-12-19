@@ -10,8 +10,6 @@
     {
         public BaseScript()
         {
-            Players = new List<Entity>();
-
             Thread(ConnectingEventHandler());
             Thread(ConnectedEventHandler());
         }
@@ -22,13 +20,14 @@
 
         protected event Action<Entity> PlayerDisconnected;
 
-        public static List<Entity> Players { get; private set; }
+        // Shared by all scripts; maintained once per event by SHManager.
+        public static List<Entity> Players { get; } = new List<Entity>();
 
         public static void AllClientPrint(string message) => GSCFunctions.AllClientsPrint(message);
 
         public static void OnInterval(int interval, Func<bool> function)
         {
-            _timers.Add(new ScriptTimer()
+            AddTimer(new ScriptTimer()
             {
                 Func = function,
                 TriggerTime = 0,
@@ -38,9 +37,13 @@
 
         public static void AfterDelay(int delay, Action function)
         {
-            _timers.Add(new ScriptTimer()
+            AddTimer(new ScriptTimer()
             {
-                Func = function,
+                Func = () =>
+                {
+                    function();
+                    return false;
+                },
                 TriggerTime = GSCFunctions.GetTime() + delay,
                 Interval = -1,
             });
@@ -65,12 +68,10 @@
 
         public virtual void OnPlayerConnecting(Entity player)
         {
-            Players.Add(player);
         }
 
         public virtual void OnPlayerDisconnect(Entity player)
         {
-            Players.Remove(player);
             PlayerDisconnected?.Invoke(player);
         }
 
@@ -121,8 +122,6 @@
         internal void RunFrame()
         {
             OnServerFrame();
-            ProcessTimers();
-            ProcessNotifications();
         }
 
         private IEnumerator ConnectingEventHandler()

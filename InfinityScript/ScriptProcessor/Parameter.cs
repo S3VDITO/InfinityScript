@@ -104,7 +104,9 @@
             switch (Type)
             {
                 case VariableType.Entity:
-                    GameInterface.Script_PushEntRef(((Entity)InternalValue).EntRef);
+                    // HudElem is not an Entity; it wraps one.
+                    Entity entity = InternalValue is HudElem hudElem ? hudElem.Entity : (Entity)InternalValue;
+                    GameInterface.Script_PushEntRef(entity.EntRef);
                     break;
                 case VariableType.String:
                 case VariableType.IString:

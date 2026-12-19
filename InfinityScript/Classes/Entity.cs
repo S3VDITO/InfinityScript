@@ -8,14 +8,17 @@
 
     public class Entity : Notifiable
     {
+        // One Entity object per entref, so script-side fields (SetField(string, ...)) persist.
+        private static readonly Dictionary<int, Entity> EntityCache = new Dictionary<int, Entity>();
+
         private Dictionary<string, Parameter> _privateFields = new Dictionary<string, Parameter>();
 
-        internal Entity(int entRef)
+        private Entity(int entRef)
         {
             EntRef = entRef;
         }
 
-        public static Entity Level { get; } = new Entity(2046);
+        public static Entity Level { get; } = GetEntity(2046);
 
         public int EntRef { get; }
 
@@ -179,13 +182,13 @@
         public bool HasRadar
         {
             get => (int)GetField(24587) > 0;
-            set => SetField(24587, value ? 0 : 1);
+            set => SetField(24587, value ? 1 : 0);
         }
 
         public bool IsRadarBlocked
         {
             get => (int)GetField(24588) > 0;
-            set => SetField(24588, value ? 0 : 1);
+            set => SetField(24588, value ? 1 : 0);
         }
 
         public int UserID =>
@@ -221,6 +224,10 @@
                     *(byte*)(((0x38A4 * EntRef) + 0x1AC5490) + i) = (byte)value[i];
                     *(byte*)(((0x38A4 * EntRef) + 0x1AC5508) + i) = (byte)value[i];
                 }
+
+                // Terminate, otherwise a shorter name keeps the tail of the previous one.
+                *(byte*)(((0x38A4 * EntRef) + 0x1AC5490) + value.Length) = 0;
+                *(byte*)(((0x38A4 * EntRef) + 0x1AC5508) + value.Length) = 0;
             }
         }
 
@@ -234,10 +241,11 @@
                 }
 
                 int address = (0x38A4 * EntRef) + 0x01AC5564;
+                int end = address + 7; // setter allows at most 7 chars
 
                 StringBuilder result = new StringBuilder(8);
 
-                for (; address < address + 8 && *(byte*)address != 0; address++)
+                for (; address < end && *(byte*)address != 0; address++)
                 {
                     result.Append(Encoding.ASCII.GetString(new byte[] { *(byte*)address }));
                 }
@@ -273,10 +281,11 @@
                 }
 
                 int address = (0x38A4 * EntRef) + 0x01AC5548;
+                int end = address + 25; // setter allows at most 25 chars
 
                 StringBuilder result = new StringBuilder();
 
-                for (; address < address + 8 && *(byte*)address != 0; address++)
+                for (; address < end && *(byte*)address != 0; address++)
                 {
                     result.Append(Encoding.ASCII.GetString(new byte[] { *(byte*)address }));
                 }
@@ -302,8 +311,16 @@
             }
         }
 
-        public static Entity GetEntity(int entRef) =>
-            new Entity(entRef);
+        public static Entity GetEntity(int entRef)
+        {
+            if (!EntityCache.TryGetValue(entRef, out Entity entity))
+            {
+                entity = new Entity(entRef);
+                EntityCache[entRef] = entity;
+            }
+
+            return entity;
+        }
 
         public bool HasField(string name)
         {
@@ -370,7 +387,7 @@
             switch (GameInterface.Script_GetType(0))
             {
                 case VariableType.Entity:
-                    parameter = new Entity(GameInterface.Script_GetEntRef(0));
+                    parameter = GetEntity(GameInterface.Script_GetEntRef(0));
                     break;
                 case VariableType.String:
                 case VariableType.IString:
