@@ -3,6 +3,14 @@
     using System;
     using System.IO;
 
+    /// <summary>
+    /// Writes the classic CoD games_mp.log format (J/Q/D/K lines) into
+    /// scripts/&lt;g_log&gt;. Heavy initialization is deferred to
+    /// <see cref="OnStartGameType"/>: script constructors run while the
+    /// engine's script VM is still being set up, so calling back into it
+    /// (GetDvar) from a constructor is not safe — the gametype start is
+    /// the first point where the VM is live.
+    /// </summary>
     public class GameLogger : BaseScript
     {
         private static string _logPathName;
@@ -12,19 +20,42 @@
 
         public GameLogger()
         {
+            // Subscription only; file and header setup happen in OnStartGameType.
+            PlayerConnected += player => Write("J;{0};{1};{2}", player.HWID, player.EntRef, player.Name);
+        }
+
+        public override void OnStartGameType()
+        {
+            try
+            {
+                Initialize();
+            }
+            catch (Exception ex)
+            {
+                // Logging must never take the server down.
+                Log.Error("GameLogger failed to initialize: {0}", ex);
+                return;
+            }
+
+            Write("------------------------------------------------------------");
+            Write("InitGame: {0}", (object)GameInterface.Dvar_InfoString_Big(1024));
+        }
+
+        private static void Initialize()
+        {
             _logPathName = $"scripts/{GSCFunctions.GetDvar("g_log").Replace("/", string.Empty).Replace("\\", string.Empty)}";
             _fileStream = File.Open(_logPathName, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
             _writer = new StreamWriter(_fileStream);
             _startTime = DateTime.Now;
-
-            Write("------------------------------------------------------------");
-            Write("InitGame: {0}", (object)GameInterface.Dvar_InfoString_Big(1024));
-
-            PlayerConnected += player => Write("J;{0};{1};{2}", player.HWID, player.EntRef, player.Name);
         }
 
         public static void Write(string format, params object[] args)
         {
+            if (_writer == null)
+            {
+                return;
+            }
+
             _writer.Write(FormatTime(DateTime.Now - _startTime));
             _writer.Write(" ");
             _writer.WriteLine(string.Format(format, args));

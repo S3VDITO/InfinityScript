@@ -63,7 +63,8 @@
                     }
                     catch (Exception ex)
                     {
-                        Log.Error($"An error occurred during initialization of the script {type.Name}: {ex.Message}");
+                                            // Full chain: TargetInvocationException alone hides the real cause.
+                    Log.Error($"An error occurred during initialization of the script {type.Name}: {ex}");
                     }
                 }
             }
