@@ -49,6 +49,11 @@ static BYTE g_svFrameStub[32];
 
 static void __cdecl SvFrameHook(int msec)
 {
+    ((SvFrameFn)g_svFrameStub)(msec);   // run the engine's frame first...
+
+    // ...then repair what it did to bot slots. Inside SV_Frame the engine runs the
+    // packet/config path for every slot with state >= 3; for a client that never sends
+    // anything it re-runs SV_ClientBegin and sets state 3 (CS_CONFIGURING) every frame.
     BYTE* clients = (BYTE*)SVS_CLIENTS;
     int maxc = *(int*)SVS_MAXCLIENTS; if (maxc > 64) maxc = 64;
     int now = *(int*)SVS_TIME;
@@ -58,14 +63,11 @@ static void __cdecl SvFrameHook(int msec)
         BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
         int st = *(int*)cl;
         if (st == 0) { g_isBot[i] = 0; continue; }          // dropped: forget it
-        // a bot never sends packets: keep the "last packet" clocks fresh so the engine
-        // does not time it out, and keep it active
         *(int*)(cl + 0x2146C) = now;
         *(int*)(cl + 0x21464) = now;
         *(int*)(cl + 0x21468) = now;
-        if (st == 3) *(int*)cl = 5;
+        if (st == 3) *(int*)cl = 5;                          // back to CS_ACTIVE
     }
-    ((SvFrameFn)g_svFrameStub)(msec);
 }
 
 static void InstallSvFrameHook(void)
