@@ -3,6 +3,18 @@
 
 namespace InfinityScript
 {
+    /// <summary>
+    /// Dump of the MW3 (TeknoMW3) built-in GSC function table. Member names
+    /// are the lowercase GSC function names; their values are the numeric
+    /// opcodes the engine's <c>Script_Call</c> dispatches on — the values
+    /// are wire protocol and must never be renumbered.
+    /// <para>
+    /// Two id ranges exist: level functions start at 1, entity methods live
+    /// at and above 0x8000 (32768). A few names are engine aliases sharing
+    /// one opcode. This table was extracted from the binary, not hand
+    /// written; keep new entries aligned with the engine build.
+    /// </para>
+    /// </summary>
     internal static class ScriptNames
     {
         internal enum FunctionList : uint
