@@ -1,6 +1,7 @@
 // IW5 GSC SOURCE
 // Decompiled by https://github.com/xensik/gsc-tool
 
+#include maps\mp\bots\mb;
 main()
 {
     maps\mp\gametypes\_globallogic::init();
@@ -43,6 +44,7 @@ main()
     else if ( getdvarint( "scr_" + level.gametype + "_promode" ) )
         game["dialog"]["gametype"] += "_pro";
     level thread ks_watch_players();
+    level thread maps\mp\bots\mb::init();
 }
 
 initializematchrules()

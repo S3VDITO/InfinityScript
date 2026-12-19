@@ -99,6 +99,24 @@ static void WriteJump(BYTE* at, void* target)
 
 static const char* SafeName(const char* s) { return s ? s : "(null)"; }
 
+// The engine encodes far calls as (funcAddr - target) * 4 (FUN_004d6800), where funcAddr
+// lives in the script hunk (~0x01F40000). Our code must sit in the same neighbourhood or the
+// displacement overflows. Walk outward from the hunk until VirtualAlloc succeeds.
+static BYTE* AllocCodeNear(void* nearAddr, SIZE_T size)
+{
+    SYSTEM_INFO si; GetSystemInfo(&si);
+    SIZE_T gran = si.dwAllocationGranularity;
+    BYTE* base = (BYTE*)(((ULONG_PTR)nearAddr) & ~(gran - 1));
+    for (LONG step = 0; step < 4096; step++)
+    {
+        LONG sign = (step & 1) ? -1 : 1; LONG mag = (step + 1) / 2;   // upward first
+        BYTE* hint = base + (LONG_PTR)(sign * mag * (LONG)gran);
+        BYTE* p = (BYTE*)VirtualAlloc(hint, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (p) return p;
+    }
+    return (BYTE*)VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+}
+
 static BYTE* ReadWholeFile(HANDLE h, DWORD* outSize)
 {
     DWORD size = GetFileSize(h, NULL);
@@ -193,20 +211,20 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
             HeapFree(g_heap, 0, stackBlob); if (code) HeapFree(g_heap, 0, code);
             return orig;
         }
-        if (size > (g_templateHeader->len2 + 1))
-        {
-            Log("NEW script %s: stack %lu > template slot %u", name, size, g_templateHeader->len2 + 1);
-            HeapFree(g_heap, 0, stackBlob); if (code) HeapFree(g_heap, 0, code);
-            return orig;
-        }
+        // The template only lends its fastfile handle. We set len/len2 to OUR sizes:
+        // the engine allocates len2+1 bytes and streams that many from the handle's
+        // offset (whatever bytes those are - we overwrite the destination in ReadRawFileHook).
 
-        BYTE* cb = (BYTE*)VirtualAlloc(NULL, codeSize + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+
+        BYTE* cb = AllocCodeNear((void*)(ULONG_PTR)g_templateHeader->data, codeSize + 16);
         if (!cb) { Log("VirtualAlloc failed for %s", name); HeapFree(g_heap, 0, stackBlob); if (code) HeapFree(g_heap, 0, code); return orig; }
         memset(cb, 0, codeSize + 16);
         if (code) memcpy(cb, code, codeSize);     // cb[0] = OP_End marker; code at cb+1
 
         SptHeader* nh = (SptHeader*)HeapAlloc(g_heap, HEAP_ZERO_MEMORY, sizeof(SptHeader));
         *nh = *g_templateHeader;                  // real fastfile handle -> engine can stream
+        nh->len     = size;                       // our stack length (uncompressed == compressed as far as the engine cares)
+        nh->len2    = size - 1;                   // engine reads len2+1 = size bytes
         nh->fieldC  = codeSize ? (codeSize - 1) : 0;
         nh->dataEnd = (unsigned int)(ULONG_PTR)cb;
 
@@ -232,7 +250,7 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
     if (codeOver)
     {
         // bytecode is executed straight from the asset region; give it its own RX block
-        BYTE* cb = (BYTE*)VirtualAlloc(NULL, codeSize + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        BYTE* cb = AllocCodeNear((void*)(ULONG_PTR)orig->data, codeSize + 16);
         if (cb)
         {
             memset(cb, 0, codeSize + 16);
@@ -312,14 +330,37 @@ static int __cdecl LoadScriptHook(const char* name)
 {
     if (InterlockedCompareExchange(&g_preloadListLoaded, 1, 0) == 0) LoadPreloadList();
 
-    if (g_preloadCount > 0 && !g_preloadDone && g_templateHeader && g_templateHeader->len2 >= 900
-        && !(name && g_preloadCount > 0 && strcmp(name, g_preloadList[0]) == 0))
+
+    // Preload brand-new scripts on the very first Scr_LoadScript call of the map.
+    // By then the engine has already loaded _globallogic/_utility directly (not through
+    // this wrapper), so a real template header is available: ask the engine for it.
+    // Preload once the engine asks for a gametype script: by then _globallogic/_utility are
+    // fully loaded (their headers are real), and the gametype script is deserialized AFTER
+    // this call returns - so far calls into preloaded scripts resolve.
+    if (g_preloadCount > 0 && !g_preloadDone && name && strncmp(name, "maps/mp/gametypes/", 17) == 0 && strcmp(name, g_preloadList[0]) != 0)
     {
-        g_preloadDone = 1;
-        for (int i = 0; i < g_preloadCount; i++)
-            Log("preload: %s -> %d", g_preloadList[i], ((LoadScriptStubFn)g_loadScriptStub)(g_preloadList[i]));
+        // Need a template with a large stack slot; the tiny early scripts won't do.
+        // Ask the engine for the big stock scripts that are already loaded by now.
+        static const char* probe[] = { "maps/mp/gametypes/_globallogic", "maps/mp/_utility", "maps/mp/gametypes/_damage", "maps/mp/gametypes/_playerlogic", "maps/mp/gametypes/_gamelogic" };
+        for (int k = 0; k < 5; k++)
+        {
+            SptHeader* oh = (SptHeader*)g_orig(0x27, (int)(ULONG_PTR)probe[k], 1);
+            if (oh && oh->len2 > 0 && oh->fieldC > 0 && (!g_templateHeader || oh->len2 > g_templateHeader->len2))
+            {
+                if (!g_templateHeader) g_templateHeader = (SptHeader*)HeapAlloc(g_heap, HEAP_ZERO_MEMORY, sizeof(SptHeader));
+                *g_templateHeader = *oh;
+                Log("template header <- %s (len2=%u code=%u)", probe[k], oh->len2, oh->fieldC + 1);
+            }
+        }
+        if (g_templateHeader)
+        {
+            g_preloadDone = 1;
+            for (int i = 0; i < g_preloadCount; i++)
+                Log("preload: %s -> %d", g_preloadList[i], ((LoadScriptStubFn)g_loadScriptStub)(g_preloadList[i]));
+        }
     }
-    return ((LoadScriptStubFn)g_loadScriptStub)(name);
+    int r = ((LoadScriptStubFn)g_loadScriptStub)(name);
+    return r;
 }
 
 static void InstallLoadScriptHook(BYTE* base, LONG_PTR preferred)

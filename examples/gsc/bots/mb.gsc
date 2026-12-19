@@ -9,6 +9,7 @@
 
 main()
 {
+    println( "MB: main() executed" );
     level thread init();
 }
 
@@ -41,6 +42,7 @@ mb_manage()
         if ( alive < level.bot_count )
         {
             bot = addtestclient();
+            println( "MB: addtestclient -> " + ( isdefined( bot ) ? "OK" : "undefined" ) );
             if ( isdefined( bot ) )
             {
                 bot.pers["isBot"] = true;
@@ -53,6 +55,7 @@ mb_manage()
 
 mb_lifecycle()
 {
+    println( "MB: lifecycle start for " + self getentitynumber() );
     self endon( "disconnect" );
     self endon( "game_ended" );
 
