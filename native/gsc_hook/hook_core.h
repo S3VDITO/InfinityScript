@@ -42,7 +42,10 @@ static AssetLoadingFn  g_origReady   = NULL;
 static ReadRawFileFn   g_origReadRaw = NULL;
 
 static HANDLE g_heap = NULL;
-static HANDLE g_log  = INVALID_HANDLE_VALUE;
+#ifndef GSC_HOOK_CORE_IMPL
+#define GSC_HOOK_CORE_IMPL 1
+extern HANDLE g_log;
+#endif
 static CRITICAL_SECTION g_lock;
 static LONG g_hits = 0, g_served = 0;
 static char  g_root[MAX_PATH] = "custom_scripts";

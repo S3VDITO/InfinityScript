@@ -14,10 +14,30 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include "hook_core.h"
+HANDLE g_log = INVALID_HANDLE_VALUE;   // single definition shared by both TUs
+
+extern int InstallAddTestClientHook(void);
 
 typedef void* (WINAPI *D3D9CreateFn)(UINT);
 
 static HMODULE g_realD3d9 = NULL;
+
+static DWORD WINAPI HookTeknoThread(LPVOID param)
+{
+    for (int i = 0; i < 600; i++)   // up to ~60s after process start
+    {
+        HMODULE m = GetModuleHandleA("TeknoMW3S.dll");
+        // The engine fills the GSC builtin table during startup (FUN_004A2DA0), i.e. AFTER
+        // DllMain; keep re-asserting our handler for a while in case the table is rebuilt.
+        if (m) { int r = InstallAddTestClientHook(); Log("addtestclient: slot -> %p (pass 1)", (void*)(ULONG_PTR)r); }
+        for (int k = 0; k < 50; k++) { Sleep(200); InstallAddTestClientHook(); }
+        break;
+        Sleep(100);
+    }
+    if (!GetModuleHandleA("TeknoMW3S.dll")) Log("tekno: TeknoMW3S.dll never appeared in this process");
+    return 0;
+}
+
 static D3D9CreateFn g_realCreate = NULL;
 
 // The hook needs no log path from the outside when it is this early; use a
@@ -71,6 +91,8 @@ static void EarlyInstall(void)
         Log("read-hook: site not at expected state (%02X)", readSite[0]);
     }
     InstallLoadScriptHook(base, preferred);
+    // TeknoMW3S.dll loads after us; poll for it briefly and hook GI_AddTestClient.
+    CreateThread(NULL, 0, HookTeknoThread, NULL, 0, NULL);
     WriteJump(callSite, (void*)HookFindAsset);
     Log("early: hooks installed (find %p, ready %p, root=%s)", callSite, readySite, g_root);
 }
