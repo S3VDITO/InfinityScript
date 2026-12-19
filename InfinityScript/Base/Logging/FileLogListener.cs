@@ -4,10 +4,22 @@
     using System.Globalization;
     using System.IO;
 
-    public class FileLogListener : ILogListener
+    /// <summary>
+    /// Writes log messages to a plain-text file. Opens the file once at
+    /// construction and keeps the <see cref="StreamWriter"/> open for the
+    /// lifetime of the listener; each message is flushed immediately so the
+    /// log stays readable while the server runs.
+    /// </summary>
+    public class FileLogListener : ILogListener, IDisposable
     {
-        private StreamWriter _writer;
+        private readonly StreamWriter _writer;
 
+        /// <summary>
+        /// Creates a listener writing to <paramref name="filename"/>. If the
+        /// file cannot be opened (locked, invalid path, ...), the listener
+        /// degrades to a no-op instead of crashing the server on every log
+        /// line — file logging must never take the game process down.
+        /// </summary>
         public FileLogListener(string filename, bool append)
         {
             try
@@ -29,8 +41,15 @@
                 return;
             }
 
-            _writer.WriteLine($"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} - {(source == string.Empty ? string.Empty : "[" + source + "]")} - {level.ToString().ToUpper()}: {message}");
+            string origin = source == string.Empty ? string.Empty : $"[{source}]";
+            _writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {origin} - {level.ToString().ToUpperInvariant()}: {message}");
             _writer.Flush();
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            _writer?.Dispose();
         }
     }
 }
