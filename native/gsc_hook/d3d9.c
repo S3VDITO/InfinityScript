@@ -21,8 +21,16 @@ extern void InstallMemDiag(void);
 extern void InstallCrashCatch(void);
 extern void InstallBotCmd(void);
 extern void InstallConLog(void);
+extern void InstallFarFnLog(void);
+extern void InstallReqLog(void);
+extern void InstallReqLog2(void);
+extern void InstallErrLog(void);
 extern void ConLog_Enable(int on);
 extern void InstallConLog(void);
+extern void InstallFarFnLog(void);
+extern void InstallReqLog(void);
+extern void InstallReqLog2(void);
+extern void InstallErrLog(void);
 extern void ConLog_Enable(int on);
 extern void InstallSpawnWatch(void);
 

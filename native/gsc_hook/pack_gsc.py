@@ -21,6 +21,14 @@ def main():
     stack = zlib.decompress(data[pos:pos + comp_len]); pos += comp_len
     code = data[pos:pos + code_len]
     assert len(stack) == stack_len, (len(stack), stack_len)
+    # gsc-tool omits the stack's leading "0x8006" entry when the first constant is a function;
+    # the engine's stack walker then reads a type byte of 0 (no case -> infinite loop).
+    # Every stock/gsc-tool stack that loads starts with u32 count, 0x80 0x06, so insert it.
+    if not (len(stack) >= 6 and stack[4] == 0x80 and stack[5] == 0x06):
+        cnt = struct.unpack("<I", stack[:4])[0]
+        stack = struct.pack("<I", cnt + 1) + b"\x80\x06\x00" + stack[4:]
+        stack_len = len(stack)
+        print("pack_gsc: inserted leading 0x8006 stack entry")
     out = os.path.join(root, name.replace("/", os.sep))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "wb").write(stack)

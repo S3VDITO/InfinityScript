@@ -73,7 +73,7 @@ static volatile LONG g_dumpArmed = 0;
 static BYTE  g_loadScriptStub[16];
 static LONG  g_preloadListLoaded = 0;
 static LONG  g_preloadDone = 0;
-static char  g_preloadList[16][96];
+static char  g_preloadList[64][96];
 static int   g_preloadCount = 0;
 
 // ---- CRT-free logging (a FILE* opened on another CRT crashes in msvcrt). ----
@@ -138,7 +138,7 @@ static void LoadPreloadList(void)
     if (h == INVALID_HANDLE_VALUE) return;
     char buf[2048]; DWORD rd = 0; ReadFile(h, buf, sizeof(buf) - 1, &rd, NULL); CloseHandle(h); buf[rd] = 0;
     char* ctx = NULL; char* line = strtok_s(buf, "\r\n", &ctx);
-    while (line && g_preloadCount < 16)
+    while (line && g_preloadCount < 64)
     {
         while (*line == ' ' || *line == '\t') line++;
         if (*line && *line != '/' && *line != ';') strncpy(g_preloadList[g_preloadCount++], line, 95);
@@ -159,12 +159,36 @@ static unsigned char __cdecl ReadyHook(int type, const char* name)
 }
 
 // ---- Hook 1: asset lookup. ----
+static char g_inflight[16][96]; static int g_inflightCount = 0;   // our scripts currently being loaded
+static int Inflight(const char* n) { for (int i = 0; i < g_inflightCount; i++) if (!_stricmp(g_inflight[i], n)) return 1; return 0; }
+// NEW assets we built, by name: once a brand-new script is loaded, every later lookup of that
+// name (e.g. a ::-call resolved while loading another new script) must hand back the same asset.
+static struct { char name[96]; void* hdr; } g_built[32]; static int g_builtCount = 0;
+static void* BuiltLookup(const char* n) { for (int i = 0; i < g_builtCount; i++) if (!_stricmp(g_built[i].name, n)) return g_built[i].hdr; return NULL; }
+static int g_builtDbg = 0;
+
 static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
 {
     if (type != 0x27 || !nameSL) return g_orig(type, nameSL, wait);
     const char* name = (const char*)(ULONG_PTR)nameSL;
     InterlockedIncrement(&g_hits);
     if (g_hits <= 400) Log("fetch #%ld %s", g_hits, SafeName(name));
+    // A brand-new script's stack names other scripts (maps\mp\bots\_bot_internal ...); while
+    // loading A the engine asks for B, and B's stack names A -> load cycle / hang. Scripts are
+    // all preloaded in dependency order, so during a load only answer for the script being loaded.
+    void* built = BuiltLookup(name);
+    if (g_builtDbg < 20) { g_builtDbg++; Log("fetch %s: built-cache has %d, hit=%d, names=[%s|%s|%s]", SafeName(name), g_builtCount, built ? 1 : 0, g_builtCount > 0 ? g_built[0].name : "", g_builtCount > 1 ? g_built[1].name : "", g_builtCount > 2 ? g_built[2].name : ""); }
+    if (built) return built;
+    if (g_preloadDone && g_inflightCount > 0 && !Inflight(name))
+    {
+        char pth[MAX_PATH]; _snprintf(pth, sizeof(pth) - 1, "%s\\%s", g_root, name);
+        for (char* q = pth; *q; ++q) if (*q == '/') *q = '\\';
+        if (GetFileAttributesA(pth) != INVALID_FILE_ATTRIBUTES)
+        {
+            Log("fetch %s: our script, but another load is in flight -> stock lookup (avoids cycle)", SafeName(name));
+            return g_orig(type, nameSL, wait);
+        }
+    }
 
     char path[MAX_PATH];
     int n = _snprintf(path, sizeof(path) - 1, "%s\\%s", g_root, name);
@@ -241,6 +265,7 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
         g_readyIsNew = 1;
         LeaveCriticalSection(&g_lock);
         if (code) HeapFree(g_heap, 0, code);
+        if (g_builtCount < 32) { strncpy(g_built[g_builtCount].name, name, 95); g_built[g_builtCount].name[95] = 0; g_built[g_builtCount].hdr = nh; g_builtCount++; }
         Log("NEW script %s (stack %lu/%u, code %lu) -> code block %p", name, size, nh->len2 + 1, codeSize, cb);
         return nh;
     }
@@ -359,7 +384,12 @@ static int __cdecl LoadScriptHook(const char* name)
         {
             g_preloadDone = 1;
             for (int i = 0; i < g_preloadCount; i++)
-                Log("preload: %s -> %d", g_preloadList[i], ((LoadScriptStubFn)g_loadScriptStub)(g_preloadList[i]));
+            {
+                if (g_inflightCount < 16) { strncpy(g_inflight[g_inflightCount++], g_preloadList[i], 95); g_inflight[g_inflightCount-1][95] = 0; }
+                int r = ((LoadScriptStubFn)g_loadScriptStub)(g_preloadList[i]);
+                g_inflightCount--;
+                Log("preload: %s -> %d", g_preloadList[i], r);
+            }
         }
     }
     int r = ((LoadScriptStubFn)g_loadScriptStub)(name);

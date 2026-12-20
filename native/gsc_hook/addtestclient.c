@@ -79,7 +79,6 @@ static DWORD WINAPI BotKeeperThread(LPVOID param)
             BYTE* gclients = *(BYTE**)0x1B01C80;
             BYTE* gc = gclients ? gclients + (size_t)i * 0x38A4 : NULL;
             BYTE* ge = (BYTE*)0x018FBB28 + (size_t)i * 0x274;
-            Log("addtestclient: A[363]=0x%08X A[364]=0x%08X A[365]=0x%08X A[320]=0x%08X | B[363]=0x%08X", *(DWORD*)(0x1BF84E4 + 363*4), *(DWORD*)(0x1BF84E4 + 364*4), *(DWORD*)(0x1BF84E4 + 365*4), *(DWORD*)(0x1BF84E4 + 320*4), *(DWORD*)(0x1BD8BF8 + 363*4));
             Log("addtestclient: keeper slot %d state=%d name='%s' | gclient +4=%d team(+0x3338)=%d score=%d | gentity inuse(+0x103)=%d client(+0x158)=0x%X health(+0x84)=%d",
                 i, st, (char*)(cl + 0x41C94), gc ? *(int*)(gc + 4) : -1, gc ? *(int*)(gc + 0x3338) : -1, gc ? *(int*)(gc + 0x3324) : -1,
                 ge[0x103], *(unsigned int*)(ge + 0x158), *(int*)(ge + 0x84));
@@ -138,7 +137,6 @@ static void BuildUserinfo(char* dst, size_t cap, int n)
 // The builtin handler: void __cdecl (void). Returns the new player's entity to the VM.
 static void __cdecl GscAddTestClient(void)
 {
-    Log("addtestclient: CALLED (vm locals=0x%08X codeptr=0x%08X)", *(DWORD*)0x1F3E3E8, *(DWORD*)0x1F3E40C);
     BYTE* clients = (BYTE*)SVS_CLIENTS;
     int maxc = *(int*)SVS_MAXCLIENTS;
     if (maxc <= 0 || maxc > 64) maxc = 18;
@@ -239,14 +237,6 @@ static void __cdecl GscAddTestClient(void)
         // Player entities share the client number (gentity[clientNum] == the player).
         *(DWORD*)0x1F3E418 = 0;
         ((ScrAddEntityFn)SCR_ADD_ENTITY)(i, 0);
-        {
-            typedef int (__cdecl *ObjClassFn)(int);
-            DWORD topId = ((DWORD**)0x1F3E410)[0][0];
-            int cls = ((ObjClassFn)0x4D9350)(topId);
-            typedef int (__cdecl *ObjEntNumFn)(int);
-            int en = ((ObjEntNumFn)0x4D9650)(topId);
-            Log("addtestclient: slot %d primed; VM top type=%d id=0x%08X class=0x%X entnum=%d (%s)", i, ((DWORD**)0x1F3E410)[0][1], topId, cls, en, userinfo);
-        }
 
         return;
     }
