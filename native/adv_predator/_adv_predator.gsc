@@ -135,6 +135,7 @@ adv_rideuav( var_0 )
 		var_0 thermalvisionoff();
 		var_0 enableoffhandweapons();
 		var_0 enableweaponswitch();
+		var_0 enableweapons();
 		maps\mp\_utility::clearusingremote();
 		level.adv_predator_uav = undefined;
 		level.adv_predator_owner = undefined;
@@ -169,7 +170,7 @@ adv_rideuav( var_0 )
 	var_0 thermalvisionoff();
 	var_0 enableoffhandweapons();
 	var_0 enableweaponswitch();
-	var_0 disableweaponswitch();
+	var_0 enableweapons();
 	maps\mp\killstreaks\_remotemissile::missileeyes( var_0, var_8 );
 	level.adv_predator_uav = undefined;
 	level.adv_predator_owner = undefined;
