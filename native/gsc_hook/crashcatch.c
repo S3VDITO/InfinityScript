@@ -12,6 +12,9 @@ static LONG WINAPI VehHandler(PEXCEPTION_POINTERS ep)
         return EXCEPTION_CONTINUE_SEARCH;
 
     CONTEXT* c = ep->ContextRecord;
+    // first-chance AV inside our own DLL: let SEH (__try) handle it
+    HMODULE me = NULL; GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)c->Eip, &me);
+    if (me && ep->ExceptionRecord->ExceptionFlags == 0 && (ULONG_PTR)c->Eip >= (ULONG_PTR)me && (ULONG_PTR)c->Eip < (ULONG_PTR)me + 0x100000) return EXCEPTION_CONTINUE_SEARCH;
     ULONG_PTR bad = ep->ExceptionRecord->NumberParameters >= 2 ? (ULONG_PTR)ep->ExceptionRecord->ExceptionInformation[1] : 0;
     DWORD kind = ep->ExceptionRecord->NumberParameters >= 1 ? ep->ExceptionRecord->ExceptionInformation[0] : 9;
     Log("CRASH code=0x%08X eip=0x%08X %s @0x%08X", code, c->Eip,

@@ -20,13 +20,19 @@ extern int InstallAddTestClientHook(void);
 extern void InstallMemDiag(void);
 extern void InstallCrashCatch(void);
 extern void InstallBotCmd(void);
+extern void DumpStringList(void);
+extern void DumpStringListLate(void);
 extern void InstallConLog(void);
+extern void InstallStockDump(void);
+extern void InstallSlFnLog(void);
+extern void InstallFarFnLog(void);
 extern void InstallFarFnLog(void);
 extern void InstallReqLog(void);
 extern void InstallReqLog2(void);
 extern void InstallErrLog(void);
 extern void ConLog_Enable(int on);
-extern void InstallConLog(void);
+extern void InstallSlFnLog(void);
+extern void InstallFarFnLog(void);
 extern void InstallFarFnLog(void);
 extern void InstallReqLog(void);
 extern void InstallReqLog2(void);
@@ -37,6 +43,7 @@ extern void InstallSpawnWatch(void);
 
 typedef void* (WINAPI *D3D9CreateFn)(UINT);
 
+DWORD g_lastRawLen = 0;
 static HMODULE g_realD3d9 = NULL;
 
 static DWORD WINAPI HookTeknoThread(LPVOID param)
@@ -112,6 +119,7 @@ static void EarlyInstall(void)
     InstallLoadScriptHook(base, preferred);
     InstallCrashCatch();
     InstallConLog(); ConLog_Enable(1);
+    if (GetEnvironmentVariableA("GSC_HOOK_DUMP", NULL, 0) > 0) { InstallStockDump(); DumpStringList(); }
     InstallMemDiag();   // TEMP: catch the bad memcpy
     // (diagnostic detours on SV_ClientBegin/SV_ClientEnterWorld removed - they altered the
     // engine's frame path and crashed real clients): why bot slots never activate

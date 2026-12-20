@@ -158,6 +158,8 @@ static unsigned char __cdecl ReadyHook(int type, const char* name)
     return g_origReady(type, name);
 }
 
+
+extern DWORD g_lastRawLen;   // defined in d3d9.c
 // ---- Hook 1: asset lookup. ----
 static char g_inflight[16][96]; static int g_inflightCount = 0;   // our scripts currently being loaded
 static int Inflight(const char* n) { for (int i = 0; i < g_inflightCount; i++) if (!_stricmp(g_inflight[i], n)) return 1; return 0; }
@@ -313,6 +315,12 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
     return hdr;
 }
 
+
+// ---- stock script dumper -------------------------------------------------------------------
+// Every stock script's stack flows through here on first load. Remember the last asset we looked
+// up (name + header) and, when its rawfile is read, write <root>/_stock/<name>.gscbin in gsc-tool's
+// container format ("GSC\0" compLen stackLen codeLen + zlib-stored(stack) + code). gsc-tool can
+// then use those as include targets so far calls into stock scripts carry the engine's real ids.
 // ---- Hook 3: the stack-map producer. ----
 static void __cdecl ReadRawFileHook(void* rawfile, void* dst, int len)
 {
@@ -365,7 +373,16 @@ static int __cdecl LoadScriptHook(const char* name)
     // Preload once the engine asks for a gametype script: by then _globallogic/_utility are
     // fully loaded (their headers are real), and the gametype script is deserialized AFTER
     // this call returns - so far calls into preloaded scripts resolve.
-    if (g_preloadCount > 0 && !g_preloadDone && name && strncmp(name, "maps/mp/gametypes/", 17) == 0 && strcmp(name, g_preloadList[0]) != 0)
+    // Trigger on the ACTIVE gametype script (maps/mp/gametypes/<g_gametype>): by then the whole
+    // stock dependency chain (_utility, _class, _rank, _killstreaks, ...) is loaded, so far
+    // calls from our scripts into stock ones resolve (gsc-tool emits them as inline names,
+    // which the engine turns into canonical-string slots at link time).
+    // Preload is intentionally NOT hooked to an early fetch any more: brand-new scripts are
+    // pulled in on demand when a script references them (DB_FindXAssetHeader -> HookFindAsset),
+    // which happens from InitGame (dm::init -> maps\mp\bots\mb::init -> ...::init), i.e. AFTER
+    // the whole stock dependency chain is loaded, so far calls into stock scripts resolve.
+    if (0)
+
     {
         // Need a template with a large stack slot; the tiny early scripts won't do.
         // Ask the engine for the big stock scripts that are already loaded by now.

@@ -256,3 +256,81 @@ int InstallAddTestClientHook(void)
     if (InterlockedCompareExchange(&keeperStarted, 1, 0) == 0) { CreateThread(NULL, 0, BotKeeperThread, NULL, 0, NULL); Log("addtestclient: keeper thread started"); }
     return (int)*slot;
 }
+
+// Dump the engine's canonical-string table (SL) once, so pack_gsc.py can pre-resolve far-call
+// targets to the live slot numbers. SL layout (Ghidra FUN_004d6da0): table base =
+// *(int*)0x1BF84CC; entry[slot] = *(int*)(base + 4 + slot*4) = offset of the string at
+// base + 0x3FFF + offset. Runs on the hook thread (read-only walk).
+void DumpStringList(void)
+{
+    char* base = *(char**)0x1BF84CC;
+    Log("SL dump: base=0x%08X", (unsigned)(ULONG_PTR)base);
+    if (!base) return;
+    char path[MAX_PATH]; _snprintf(path, sizeof(path) - 1, "%s\\sl_dump.txt", g_root); path[sizeof(path)-1] = 0;
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    Log("SL dump: CreateFile(%s) -> %p", path, (void*)h);
+    if (h == INVALID_HANDLE_VALUE) return;
+    char line[600]; int n; DWORD w; int cnt = 0;
+    for (int slot = 1; slot < 0xFFF; slot++)
+    {
+        int off = *(int*)(base + 4 + (size_t)slot * 4);
+        if (off <= 0 || off > 0x3FFF) continue;
+        const char* str = base + 0x3FFF + off;
+        if (!str[0]) continue;
+        n = _snprintf(line, sizeof(line) - 1, "%d\t%s\r\n", slot, str); line[sizeof(line)-1] = 0;
+        if (n > 0) WriteFile(h, line, n, &w, NULL);
+        cnt++;
+    }
+    CloseHandle(h);
+    Log("SL dump: %d strings", cnt);
+}
+
+// second dump once the map is up (all stock scripts loaded): this is the one pack_gsc.py uses.
+// The real string list is the SL at 0x1CBB980 (Ghidra FUN_004d7d70): entry[id] = { int refcnt;
+// char* str; int len } (12 bytes), id is what far-call targets carry after "%d" canonicalisation.
+void DumpStringListLate(void)
+{
+    char path[MAX_PATH]; _snprintf(path, sizeof(path) - 1, "%s\\sl_dump.txt", g_root); path[sizeof(path)-1] = 0;
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    char line[600]; int n; DWORD w; int cnt = 0;
+    char* base = *(char**)0x1CBB980;   // DAT_01cbb980 is a POINTER to the entry array
+    if (!base) return;
+    for (int id = 1; id < 0xFFF0; id++)
+    {
+        __try
+        {
+            char* str = *(char**)(base + (size_t)id * 12 + 4);
+            if (!str || (ULONG_PTR)str < 0x400000 || (ULONG_PTR)str > 0x7FFFFFFF) continue;
+            if (!str[0] || str[0] < 0x20) continue;
+            n = _snprintf(line, sizeof(line) - 1, "%d\t%s\r\n", id, str); line[sizeof(line)-1] = 0;
+            if (n > 0) WriteFile(h, line, n, &w, NULL);
+            cnt++;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { }
+    }
+    CloseHandle(h);
+    Log("SL dump (late, 0x1CBB980): %d strings", cnt);
+}
+
+void DumpStringListLate_old(void)
+{
+    char* base = *(char**)0x1BF84CC;
+    if (!base) return;
+    char path[MAX_PATH]; _snprintf(path, sizeof(path) - 1, "%s\\sl_dump.txt", g_root); path[sizeof(path)-1] = 0;
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    char line[600]; int n; DWORD w; int cnt = 0;
+    for (int slot = 1; slot < 0xFFF; slot++)
+    {
+        int off = *(int*)(base + 4 + (size_t)slot * 4);
+        if (off <= 0 || off > 0x3FFF) continue;
+        const char* str = base + 0x3FFF + off;
+        if (!str[0]) continue;
+        n = _snprintf(line, sizeof(line) - 1, "%d\t%s\r\n", slot, str); line[sizeof(line)-1] = 0;
+        if (n > 0) WriteFile(h, line, n, &w, NULL);
+        cnt++;
+    }
+    CloseHandle(h);
+    Log("SL dump (late): %d strings", cnt);
+}
