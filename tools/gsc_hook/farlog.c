@@ -217,3 +217,65 @@ void InstallReadFnIdLog(void)
     Log("readfnid: hooked");
 }
 
+
+// ---- catch VM script errors: the engine longjmps out of a thread on a type/runtime error
+// (FID_conflict____longjmp_internal used from FUN_004de060 and friends). A jmp_buf per VM depth
+// lives at DAT_01f3db98 + depth*0x40. Hook the CRT longjmp and log the caller + the last opcode.
+typedef void (__cdecl *LongjmpFn)(void* buf, int val);
+static BYTE g_ljStub[32];
+static void __cdecl LongjmpHook(void* buf, int val)
+{
+    __try {
+    DWORD ret = *(DWORD*)_AddressOfReturnAddress();
+    if ((ULONG_PTR)buf >= 0x1F3DB98 && (ULONG_PTR)buf < 0x1F3DB98 + 0x40 * 64)
+    {
+        // EBP chain: frame0 = FUN_004dc680 (no locals) -> ret. Walk up to 6 frames and log code addresses.
+        DWORD ebp; __asm { mov ebp, ebp }
+        char chain[256]; int n = _snprintf(chain, sizeof(chain) - 1, "%08X", ret);
+        for (int i = 0; i < 7; i++) {
+            DWORD* f = (DWORD*)*(DWORD*)ebp; if (!f || (ULONG_PTR)f < 0x10000 || (ULONG_PTR)f > 0x2000000) break;
+            DWORD r = f[1]; ebp = (DWORD)f;
+            if (r >= 0x401000 && r < 0x600000) n += _snprintf(chain + n, sizeof(chain) - n - 1, " %08X", r);
+        }
+        // dump the top 6 VM stack slots (type, value) and the 3 frames above ret
+        DWORD top = *(DWORD*)0x1F3E410; char stk[256]; int m = _snprintf(stk, sizeof(stk) - 1, "stack:");
+        for (int i = 1; i <= 6 && m < 200; i++) { DWORD* sl = (DWORD*)(top - 8 * (size_t)i); if ((ULONG_PTR)sl < 0x1F3DB98 || (ULONG_PTR)sl > 0x1F3E410) break; m += _snprintf(stk + m, sizeof(stk) - m - 1, " [t%d v%08X]", sl[1], sl[0]); }
+        Log("VMERR: longjmp val=%d depth=%d codecur=%08X chain=%s %s", val, *(int*)0x1F3BB7C, *(int*)0x1F3E3DC, chain, stk);
+    }
+    } __except(EXCEPTION_EXECUTE_HANDLER) { }
+    ((LongjmpFn)g_ljStub)(buf, val);
+}
+void InstallLongjmpLog(void)
+{
+    // find CRT longjmp: referenced from FUN_004de060 (CALL near). Parse the call at the known site.
+    BYTE* site = (BYTE*)0x4DE0A8;   // inside FUN_004de060 after 'inVm' check
+    // scan FUN_004de060 for E8 call whose target is outside .text engine range (CRT is in-image too) - take the first E8
+    BYTE* fn = (BYTE*)0x4DE060; void* target = NULL;
+    for (int i = 0; i < 0x80; i++) if (fn[i] == 0xE8) { LONG rel = *(LONG*)(fn + i + 1); target = fn + i + 5 + rel; break; }
+    if (!target) { Log("VMERR: no longjmp call found"); return; }
+    BYTE* t = (BYTE*)target;
+    static const int PROLOGUE = 6;   // 55 | 8B EC | 83 EC 50
+    memcpy(g_ljStub, t, PROLOGUE);
+    g_ljStub[PROLOGUE] = 0xE9;
+    *(LONG*)(g_ljStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(t + PROLOGUE) - (LONG_PTR)(g_ljStub + PROLOGUE + 5));
+    DWORD op; VirtualProtect(g_ljStub, sizeof(g_ljStub), PAGE_EXECUTE_READWRITE, &op);
+    VirtualProtect(t, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
+    t[0] = 0xE9;
+    *(LONG*)(t + 1) = (LONG)((LONG_PTR)(void*)LongjmpHook - (LONG_PTR)(t + 5));
+    t[5] = 0x90;
+    VirtualProtect(t, PROLOGUE, op, &op);
+    Log("VMERR: longjmp hooked @%p", target);
+}
+
+// ---- dump the builtin table A[] (0x1BF84E4) once after it is populated: which ids are Tekno stubs
+// (0x47B700 = bare RET) and which are real. Builtin ids used by Bot Warfare (from gsc-tool) are logged.
+void DumpBuiltinTable(void)
+{
+    DWORD* A = (DWORD*)0x1BF84E4; int stubs = 0, zeros = 0;
+    for (int i = 0; i < 420; i++) { if (A[i] == 0x47B700) stubs++; else if (A[i] == 0) zeros++; }
+    Log("builtins: stubs=%d zeros=%d (of 420); 157=%08X 202=%08X 203=%08X 0x98=%08X 0x28=%08X 0xCA=%08X",
+        stubs, zeros, A[157], A[202], A[203], A[0x98], A[0x28], A[0xCA]);
+    char line[1024]; int n = 0;
+    for (int i = 0; i < 420; i++) if (A[i] == 0x47B700) n += _snprintf(line + n, sizeof(line) - n - 1, "%d ", i);
+    line[n] = 0; Log("builtins: stubbed ids: %s", line);
+}

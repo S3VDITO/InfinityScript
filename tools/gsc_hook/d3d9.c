@@ -33,6 +33,8 @@ extern void InstallNameToIdLog(void);
 extern void InstallReadScriptIdLog(void);
 extern void InstallReadFnIdLog(void);
 extern void InstallFixupFix(void);
+extern void InstallLongjmpLog(void);
+extern void DumpBuiltinTable(void);
 extern void InstallCase3Log(void);
 extern void InstallCanonLog(void);
 extern void InstallStackDump(void);
@@ -68,7 +70,7 @@ static DWORD WINAPI HookTeknoThread(LPVOID param)
         // DllMain; keep re-asserting our handler for a while in case the table is rebuilt.
         if (m) { int r = InstallAddTestClientHook(); Log("addtestclient: slot -> %p (pass 1)", (void*)(ULONG_PTR)r); InstallBotCmd(); }
         for (int k = 0; k < 50; k++) { Sleep(200); InstallAddTestClientHook(); InstallBotCmd(); }
-        for (int k = 0; k < 600; k++) { Sleep(1000); InstallAddTestClientHook(); if (k == 25) DumpStringListLate(); }   // keep slots asserted for ~10 min   // table is full by now (10s after TeknoMW3S.dll appeared)
+        for (int k = 0; k < 600; k++) { Sleep(1000); InstallAddTestClientHook(); if (k == 25) DumpStringListLate(); if (k == 3) DumpBuiltinTable(); }   // keep slots asserted for ~10 min   // table is full by now (10s after TeknoMW3S.dll appeared)
         break;
         Sleep(100);
     }
@@ -130,7 +132,7 @@ static void EarlyInstall(void)
     }
     InstallLoadScriptHook(base, preferred);
     InstallCrashCatch();
-    InstallConLog(); ConLog_Enable(1); InstallFarLog(); InstallComErrorLog(); InstallScrErrorLog(); InstallSysErrorLog(); InstallNameToIdLog(); InstallReadScriptIdLog(); InstallReadFnIdLog(); InstallFixupFix(); InstallCase3Log(); InstallCanonLog(); InstallStackDump(); InstallExitLog();
+    InstallConLog(); ConLog_Enable(1); InstallFarLog(); InstallComErrorLog(); InstallScrErrorLog(); InstallSysErrorLog(); InstallFixupFix(); InstallLongjmpLog();
     if (GetEnvironmentVariableA("GSC_HOOK_DUMP", NULL, 0) > 0) { InstallStockDump(); }
     InstallMemDiag();   // TEMP: catch the bad memcpy
     // (diagnostic detours on SV_ClientBegin/SV_ClientEnterWorld removed - they altered the

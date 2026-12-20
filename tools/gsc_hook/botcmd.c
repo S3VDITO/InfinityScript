@@ -13,6 +13,7 @@
 #define SV_EXEC_USERCMD 0x4E7760
 #define SVS_CLIENTS 0x049EB690
 #define SVS_TIME 0x049EB680
+static void InstallCheckTimeoutsHook(void);
 #define G_ENTITIES 0x018FBB28
 #define ENT_STRIDE 0x274
 #define CLIENT_STRIDE 0x78688
@@ -76,7 +77,15 @@ static int SelfNumSafe(void)
     // the slot after the params is only an entity for METHOD calls; for plain function calls it is
     // not ours to read. Probe the VM type first (1 = object), then the object class: only a real
     // entity (class 0x15, see Scr_GetEntity 0x4DDD10) is a bot; "level" is class 0.
-    if (SCR_GET_TYPE(np) != 1) return -1;
+    // Read the type word straight from the VM stack slot (Ghidra: type = *(DWORD*)(stackTop - 8*(i+1) + 4)).
+    // Scr_GetType (0x4DE060) raises a VM error (longjmp) when i >= numParams, and the self slot of a
+    // METHOD call IS index numParams - so calling it there killed the calling thread every time
+    // (-> corrupted VM cursor -> crash 0xDECA6 on the next opcode fetch).
+    {
+        DWORD top = *(DWORD*)0x1F3E410;
+        DWORD t = *(DWORD*)(top - 8 * (np + 1) + 4);
+        if (t != 1) return -1;
+    }
     typedef int (__cdecl *Scr_GetObjClassFn)(int);
     int id = ((int (__cdecl *)(int))0x4DD9A0)(np);          // object id
     if (((Scr_GetObjClassFn)0x4D9350)(id) != 0x15) return -1;
@@ -106,6 +115,8 @@ static BYTE g_stub[32];
 extern volatile LONG g_botNeedsEnter[64];
 extern LONG g_isBot[64];
 typedef void* (__cdecl *EnterWorldRawFn)(void* client, const char* userinfo);
+typedef const char* (__cdecl *ClientBeginRawFn)(int clientNum, unsigned short seq);
+#define CL_STATE_HERE 0
 #define SVS_MAXCLIENTS 0x049EB68C
 // SV_BotUsercmd receives its client in EDI (register convention: prologue CMP [EDI+0x21424],0),
 // so a cdecl hook cannot read it from the stack. A naked gate moves EDI -> [ESP+4] and tail-calls
@@ -133,11 +144,20 @@ static void __cdecl SvBotUsercmdBody(void* client)
         // CS_CONFIGURING (3): SV_BotFrame hands the slot to us every frame (netchan type 0). Do the
         // deferred SV_ClientEnterWorld here - game thread, outside any VM call, exactly like the
         // stock engine does it one frame after "client_begin". Never feed usercmds to it before.
+        // SV_BotFrame hands us every client with state != 0 and netchan type 0. Our claimed slots
+        // come through here in two steps, one frame apart, both on the game thread outside the VM.
         if (st == 3)
         {
-            if (g_botNeedsEnter[num] == 1)
+            Log("botcmd: st3 bot %d needs=%d vmdepth=%d vmcur=%08X", num, g_botNeedsEnter[num], *(int*)0x1F3BB7C, *(int*)0x1F3E3DC);
+            // Two steps, one frame apart, both on the game thread outside the VM (stock timing).
+            if (g_botNeedsEnter[num] == 2)
             {
-                Log("botcmd: EnterWorld bot %d: calling SV_ClientEnterWorld (state %d)", num, st);
+                InterlockedExchange(&g_botNeedsEnter[num], 1);
+                ((ClientBeginRawFn)0x477CA0)(num, 0);   // gclient + gentity, CS_CONFIGURING, notify "begin"
+                Log("botcmd: ClientBegin bot %d from SV_BotUsercmd -> state %d", num, *(int*)cl);
+            }
+            else if (g_botNeedsEnter[num] == 1)
+            {
                 ((EnterWorldRawFn)0x4E6E10)(cl, (const char*)(cl + 0x670));
                 InterlockedExchange(&g_botNeedsEnter[num], 0);
                 Log("botcmd: EnterWorld bot %d from SV_BotUsercmd -> state %d", num, *(int*)cl);
@@ -197,7 +217,12 @@ static void __cdecl GscBotDispatch(void)
     // fetch, crash at 0x4DECA6). Only take calls whose first argument really is a string; every
     // other call is the stock setrank, which Tekno stubbed to a bare 'ret' anyway.
     if (np < 1) return;
-    if (np <= 0 || SCR_GET_TYPE(0) != 2) { if (g_logCalls < 400) { g_logCalls++; Log("botcmd: non-string arg0 (type %d, np %d) -> stock stub", np > 0 ? SCR_GET_TYPE(0) : -1, np); } return; }
+    {
+        // VM value types (Ghidra FUN_004dd7b0 / FUN_004dd9a0): 1 = object/entity, 2 = string (returned
+        // by builtins), 6 = const/literal string (as pushed by OP_GetString). Ints are type 3.
+        int t0 = SCR_GET_TYPE(0);
+        if (np <= 0 || (t0 != 2 && t0 != 6)) { if (g_logCalls < 400) { g_logCalls++; Log("botcmd: non-string arg0 (type %d, np %d) -> stock stub", t0, np); } return; }
+    }
     const char* op = Scr_GetString(0);
     if (g_logCalls < 400) g_logCalls++;
     Log("botcmd: op='%s' np=%d", op, np);
@@ -244,7 +269,7 @@ static void InstallBuiltins(void)
     VirtualProtect(m, 4, PAGE_EXECUTE_READWRITE, &op); *m = (DWORD)(void*)GscBotDispatch; VirtualProtect(m, 4, op, &op);
     VirtualProtect(f, 4, PAGE_EXECUTE_READWRITE, &op); *f = (DWORD)(void*)GscBotDispatch; VirtualProtect(f, 4, op, &op);
     Log("botcmd: dispatcher installed: method setrank (A[364]) + function setarchive (A[333])");
-    InstallBotUsercmdHook();
+    InstallBotUsercmdHook(); InstallCheckTimeoutsHook();
 }
 
 void InstallBotCmd(void)
@@ -260,4 +285,36 @@ void BotCmd_Reassert(void)
     DWORD op;
     DWORD* targets[2] = { (DWORD*)(0x1BD8BF8 + (0x8000 | GSC_ID_SETRANK) * 4), (DWORD*)(GSC_BUILTIN_TABLE + GSC_ID_SETARCHIVE * 4) };
     for (int k = 0; k < 2; k++) if (*targets[k] != (DWORD)(void*)GscBotDispatch) { VirtualProtect(targets[k], 4, PAGE_EXECUTE_READWRITE, &op); *targets[k] = (DWORD)(void*)GscBotDispatch; VirtualProtect(targets[k], 4, op, &op); Log("botcmd: re-asserted slot %d", k); }
+}
+
+// --- SV_CheckTimeouts (0x4EC300) -------------------------------------------------------------------
+// Ghidra: it skips clients whose netchan type is 2 (NA_LOOPBACK) and drops everything else whose
+// lastPacketTime is older than sv_timeout (EXE_TIMEDOUT). Our bots use NA_BOT (0) because
+// SV_BotFrame only feeds SV_BotUsercmd to type-0 clients, so they would be dropped after ~5 checks
+// (seen live: slots falling back to state 1). Skip our bot slots entirely (CoD4x does the same in
+// SV_CalcPings: "if (netchan.remoteAddress.type == NA_BOT) lastPacketTime = svs.time").
+typedef void (__cdecl *CheckTimeoutsFn)(void);
+static BYTE g_ctStub[32];
+static void __cdecl CheckTimeoutsHook(void)
+{
+    BYTE* clients = (BYTE*)SVS_CLIENTS; int maxc = *(int*)SVS_MAXCLIENTS; if (maxc > 64) maxc = 64;
+    int now = *(int*)SVS_TIME;
+    for (int i = 0; i < maxc; i++)
+        if (g_isBot[i]) { BYTE* cl = clients + (size_t)i * CLIENT_STRIDE; if (*(int*)cl != 0) { *(int*)(cl + 0x21464) = now; *(int*)(cl + 0x21468) = now; *(int*)(cl + 0x2146C) = now; *(int*)(cl + 0x21470) = 0; } }
+    ((CheckTimeoutsFn)g_ctStub)();
+}
+static void InstallCheckTimeoutsHook(void)
+{
+    BYTE* fn = (BYTE*)0x4EC300;   // 83 EC 08 | A1 60 D9 75 05   (SUB ESP,8; MOV EAX,[svs.time])
+    static const int PROLOGUE = 8;
+    memcpy(g_ctStub, fn, PROLOGUE);
+    g_ctStub[PROLOGUE] = 0xE9;
+    *(LONG*)(g_ctStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_ctStub + PROLOGUE + 5));
+    DWORD op; VirtualProtect(g_ctStub, sizeof(g_ctStub), PAGE_EXECUTE_READWRITE, &op);
+    VirtualProtect(fn, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
+    fn[0] = 0xE9;
+    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)CheckTimeoutsHook - (LONG_PTR)(fn + 5));
+    memset(fn + 5, 0x90, PROLOGUE - 5);
+    VirtualProtect(fn, PROLOGUE, op, &op);
+    Log("botcmd: SV_CheckTimeouts hook installed (bots never time out)");
 }

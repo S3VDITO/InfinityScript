@@ -88,7 +88,7 @@ static DWORD WINAPI BotKeeperThread(LPVOID param)
         *(int*)(cl + 0x2146C) = now;
         *(int*)(cl + 0x21464) = now;
         *(int*)(cl + 0x21468) = now;
-        if (st == 3) g_botNeedsEnter[i] = 1;   // handled on the main thread (SV_ClientBegin hook)
+        // (flag handling lives in the builtin + SV_BotUsercmd hook; the keeper only refreshes clocks)
     }
     }
     return 0;
@@ -227,13 +227,14 @@ static void __cdecl GscAddTestClient(void)
         //   state = 3 (configuring), lastPacketTime/gamestate fields = svs.time
         //   client+0x10 = 0 (gamestate message seq), +0x20E80 = -1
         // then SV_HandleConnect's step for a primed client: SV_ClientEnterWorld -> CS_ACTIVE.
-        // Mirror the state SV_ClientBegin leaves a client in (CS_CONFIGURING = 3) with the
-        // configstring/gamestate fields set. Do NOT call SV_ClientBegin / SV_ClientEnterWorld from
-        // here: this builtin runs inside the VM and EnterWorld re-enters GSC (ClientConnect /
-        // ClientSpawn), corrupting the VM's global code cursor (crash 0x4DECA6). The stock engine
-        // does EnterWorld one frame later from SV_Frame; botcmd.c (SV_BotUsercmd hook) does the same.
+        // Neither SV_ClientBegin nor SV_ClientEnterWorld runs inside the VM: ClientBegin notifies
+        // "begin" -> callback_playerconnect -> notifies "connected" -> Bot Warfare's connected()
+        // runs nested in the caller's VM frame and clobbers the VM's global code cursor (crash
+        // 0xDECA6). The builtin only claims the slot (CS_CONFIGURING, userinfo/netchan ready) and
+        // flags it; the SV_BotUsercmd hook does ClientBegin now and EnterWorld one frame later,
+        // both on the game thread outside any VM call.
         {
-            *(int*)(cl + CL_STATE) = 3;
+            *(int*)(cl + CL_STATE) = 3;                  // CS_CONFIGURING: SV_BotFrame picks it up
             int now = *(int*)0x049EB680;                 // svs.time
             *(int*)(cl + 0x2146C) = now;
             *(int*)(cl + 0x21464) = now;
@@ -242,7 +243,7 @@ static void __cdecl GscAddTestClient(void)
             *(int*)(cl + 0x20E80) = -1;
 
             g_isBot[i] = 1;
-            g_botNeedsEnter[i] = 1;   // SV_BotUsercmd hook does the EnterWorld on the game thread
+            g_botNeedsEnter[i] = 2;   // 2 = SV_ClientBegin pending, 1 = SV_ClientEnterWorld pending
             g_returnSlot = i;
             Log("addtestclient: slot %d -> state %d (EnterWorld deferred), name '%s'", i, *(int*)cl, (char*)(cl + 0x41C94));
         }
