@@ -19,6 +19,9 @@ HANDLE g_log = INVALID_HANDLE_VALUE;   // single definition shared by both TUs
 extern int InstallAddTestClientHook(void);
 extern void InstallMemDiag(void);
 extern void InstallCrashCatch(void);
+extern void InstallBotCmd(void);
+extern void InstallConLog(void);
+extern void ConLog_Enable(int on);
 extern void InstallConLog(void);
 extern void ConLog_Enable(int on);
 extern void InstallSpawnWatch(void);
@@ -37,6 +40,8 @@ static DWORD WINAPI HookTeknoThread(LPVOID param)
         // DllMain; keep re-asserting our handler for a while in case the table is rebuilt.
         if (m) { int r = InstallAddTestClientHook(); Log("addtestclient: slot -> %p (pass 1)", (void*)(ULONG_PTR)r); }
         for (int k = 0; k < 50; k++) { Sleep(200); InstallAddTestClientHook(); }
+        InstallBotCmd();
+        for (int k = 0; k < 600; k++) { Sleep(1000); InstallAddTestClientHook(); }   // keep slots asserted for ~10 min   // table is full by now (10s after TeknoMW3S.dll appeared)
         break;
         Sleep(100);
     }
@@ -98,6 +103,7 @@ static void EarlyInstall(void)
     }
     InstallLoadScriptHook(base, preferred);
     InstallCrashCatch();
+    InstallConLog(); ConLog_Enable(1);
     InstallMemDiag();   // TEMP: catch the bad memcpy
     // (diagnostic detours on SV_ClientBegin/SV_ClientEnterWorld removed - they altered the
     // engine's frame path and crashed real clients): why bot slots never activate
