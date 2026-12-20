@@ -1,38 +1,31 @@
-# Session state — Bot Warfare on Tekno (handoff)
+# Session state — Bot Warfare on Tekno (handoff, end of this session)
 
-## Works live (verified)
-* `addtestclient()` -> real CS_ACTIVE slot; Bot Warfare input path (botaction/botmovement/botangles/botstop via the
-  `setrank` method-slot dispatcher in `botcmd.c` + `_bw_adapter.gsc`); `SV_BotUsercmd` builds the usercmd.
-* `mb.gsc` entry (smoke build) -> `Server started`, bot moves/shoots.
+## DONE (verified live, commits 9b26064 / 39792db / 2763a96 + this)
+* All 7 BW scripts link (mb, _bw_adapter, _bot, _bot_utility, _custom_map, _bot_internal, _bot_script). `Server started`.
+* Root causes fixed (3 agents + Ghidra): stack = per-function blocks (`u32 codeLen | name entry | literals`), `80 06` = token
+  `init`, all pack_gsc.py rewrites removed (deployed == raw gscbin), BW funcs renamed with `bw_` where gsc-tool emits a
+  token slot (init/added/inLastStand/isInUse/...), original BW bugs fixed (grnd::isingrindzone, println, isweaponcliponly,
+  missing _custom_map::main/doTheCheck_, _bot_utility<->_bot_internal cycle broken by moving 9 funcs).
+* Bots enter world WITHOUT VM corruption: addtestclient() claims slot (state 3, netchan NA_BOT, userinfo) and returns
+  undefined; SV_BotUsercmd hook (game thread, naked gate: client comes in EDI) does SV_ClientBegin, next frame
+  SV_ClientEnterWorld; next addtestclient() call returns the fresh entity. Stock callback_playerconnect -> "connected" ->
+  BW connected() runs (conn:1..9), bw_added runs once (add_bot guards on pers["isBotWarfare"]).
+* SV_CheckTimeouts hook: bots never time out (NA_BOT would otherwise be dropped after 5 checks).
+* Builtin ids verified == IS ScriptNames.FunctionList (isdefined 40, sin 156, cos 157, log 202, sqrt 203) — no remap needed.
 
-## Current line of attack: load the real mod (4 files, compiled with gsc-tool, no stubs)
-Sources: `C:\Users\evgen\AppData\Local\Temp\bw4\maps\mp\bots\{_bot_utility,_bot_internal,_bot_script,_bot}.gsc`
-(stock `_utility` calls qualified, BW files include each other, `random(<non-literal>)` -> `_utility::random`).
-Compiled `.gscbin` in `bw4\compiled\iw5\`; deployed to `<game>\custom_scripts\maps\mp\bots\`; `_preload.txt` =
-`_bot_utility, _bot_internal, _bot_script, _bot`. Preload triggers on the first `maps/mp/gametypes/*` fetch.
+## OPEN: server dies (Event Log 0xc0000005 @ 0xDECA6 = VM opcode fetch) after the 2nd bot's add_bot returns
+* VMERR longjmp hook (farlog.c): most longjmp(-1) are normal thread completion (chain 004DC6B0 004E1623 = FUN_004e15b0
+  thread runner). The suspicious one: codecur=22C900BC (_bw_adapter do_printconsole -> OP_CallBuiltin2 setarchive)
+  chain=004DD806 (inside FUN_004dd7b0 Scr_GetConstString) -> a type error raised while setarchive's args are read.
+  Dispatcher slots are ours every frame (re-assert in SV_BotUsercmd). g_logCalls limit hides later ops.
+* Diag markers that concatenated "text" + int were removed (they caused exactly this longjmp: non-string arg to printconsole).
+* Next: log arg types at every Scr_Get* in GscBotDispatch (wrap each with a type check + Log), and check whether
+  FUN_004dd7b0 is reached from the VM's own OP_GetString handler for "printconsole" (SL_FindString returning a non-const
+  string?) rather than from our dispatcher. Then: 10 bots (bots_manage_fill 10 in mb.gsc), in-game test.
 
-### Engine facts (Ghidra + cdb, all on the patched exe)
-* Linker = walker `FUN_004DE8D0`; per-opcode table at `0x4DEBBC` (byte per opcode-2) -> 13 cases (`0x4DEB88` jump table):
-  case 3 (`0x0A`,`0x37`): reads ONE string entry from the stack; case 5 (`0x28/29/2A`): far call, reads SCRIPT then FUNC;
-  case 6 (`0x2B..2E`): same, 4-byte operand; case 9 (`0x55`): N strings; case 10: `GetFarFunction`, ONE entry.
-* Entry = bare `u16` (<= 0x826A = slot -> `"%d"` -> `SL_FindString`; > 0x826A = already an engine id) or `u16 0 + "name\0"`.
-* Script slots AGREE with gsc-tool (`366 -> 7` = _utility); FUNC slots do NOT (`2271` for `_utility::array_thread` misses).
-* gsc-tool wraps inline names in a `80 06` header the far-call reader does not expect (read as slot 0x0680).
-* `Scr_FixupFarCalls 0x4D6950` raises "unknown function" when `codeptrFix[1]==0` -> hooked in `fixupfix.c` (skip).
-* Cycle-guard in `HookFindAsset` removed (it blocked legitimate required-loads of our own scripts).
-* `cdb`: `C:\Users\evgen\AppData\Local\Temp\cdb\cdb.exe` (x86), attach to the server pid ~0.3 s after start,
-  `-c ".logopen /t ...; \$<cmds"`; `readscriptid`/`readfnid`/`farfn(OURS)` hooks in `farlog.c` are better than cdb.
-
-### Where it stops now
-`_bot_utility` loads (227 farfn OK), `_bot_internal` loads, then `Scr_Error: '' "unknown function"`: the walker reads a
-string CONSTANT (`bot_builtins`, `isjuggernaut`, `stand`) as a SCRIPT entry -> stack cursor desynced.
-`pack_gsc.py` lockstep (`stack_ops_from_disasm`) counts `GetString`, `Eval*FieldVariable`, `ScriptFar*`, `GetFarFunction`.
-
-### Next (Advisor)
-1. Hook linker case 3 entry (`0x4DEAED`, prologue `LEA EDI,[ESP+0x10]; CALL …`) and log stack cursor before/after +
-   the bytes consumed -> see exactly which entry is eaten where; compare with the disasm order. One iteration.
-2. Decide per opcode whether gsc-tool puts the field name in STACK (`0x37`, case 3) or CODE (`0x38`, case 7, 12 bytes).
-
-## Deploy loop
-`tools\gsc_hook\build_d3d9.bat` -> taskkill iw5mp_server.exe + TeknoMW3_Server_Launcher.exe -> sleep 4 -> copy d3d9.dll
-(check `DLL_OK`!) -> delete gsc_hook.log -> `Start-Process run_server.cmd` -> sleep 25-30 -> grep gsc_hook.log.
+## Loop
+tools\gsc_hook\build_d3d9.bat -> taskkill iw5mp_server.exe + TeknoMW3_Server_Launcher.exe -> sleep 3 -> copy d3d9.dll ->
+del gsc_hook.log -> run_server.cmd -> sleep 25 -> grep gsc_hook.log. Sources: %TEMP%\bw6 (maps\mp\bots = _bot_utility,
+_bot, _bw_adapter, waypoints\_custom_map; dep\maps\mp\bots = _bot_internal, _bot_script, mb; dep\..\dm_build = dm.gsc).
+Compile order: _custom_map, _bw_adapter, _bot_utility (in bw6\) -> copy .gscbin to dep -> _bot_internal, _bot_script, mb
+(in dep\) -> _bot (bw6\). pack_gsc.py <gscbin> <engine name> <custom_scripts dir> (no env vars needed).
