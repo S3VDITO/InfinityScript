@@ -19,3 +19,10 @@ build_d3d9.bat -> taskkill iw5mp_server.exe + TeknoMW3_Server_Launcher.exe -> sl
 * Include lookup order: custom_scripts/<name>.gsc, then custom_scripts/stock/<tokenid>.gscbin, then custom_scripts/stock/<name>.gscbin. dist ships 11 stock .gscbin for that.
 * Verified in game: predator + pavelow overrides work when loaded from .gsc via hotload.
 * Bots: still paused; bot scripts are NOT shipped in TeknoGSC (dist has mb.gsc with bots_main 0 only).
+
+## Update (final): TeknoGSC v0.3.0 - entry point with no overrides
+* Entry: maps/mp/gametypes/_tweakables.gsc = stock + `thread maps\mp\_tekno_entry::start();` in init(). The engine loads _tweakables by id (29) on every map/gametype (_globallogic::init calls it first). It is a dependency -> the loader replaces it as a NEW script (no stock slot). No dm/map/_load/_callbacksetup override. Verified in game (killstreaks + HUD).
+* Engine rules (control-verified): a stock script's slot == its size (no override may grow); scripts with registered callbacks (_callbacksetup, gametype, map) cannot be replaced as new (registrations lost -> clean "Server Shutdown"); dependencies only if all their functions are kept.
+* Loader: id->path resolution via gsc-tool token table; replace-by-id; stack-overflow refusal; gsc_cache dvar; gsc_slotdump; .cache/ dir; entryhook.c at 0x49f613 (observation only: VM globals are (0,0,0,0) there; starting a GSC thread from C needs a VM slot id that only exists after the engine loads the script - not solved, not needed with the _tweakables entry).
+* Repo: github.com/S3VDITO/TeknoGSC (d3ea1d6, release v0.3.0). tools/gsc_hook here is synced from it.
+* Bots: still paused, not shipped.

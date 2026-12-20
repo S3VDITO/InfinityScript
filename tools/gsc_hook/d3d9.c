@@ -83,6 +83,16 @@ static D3D9CreateFn g_realCreate = NULL;
 
 // The hook needs no log path from the outside when it is this early; use a
 // fixed file next to the executable.
+void InstallEntryHook(void);
+static int g_slotDump = 0;
+// TeknoGSC entry hook: installed once the engine is up. The hook site runs at every map load
+// (server frame init), so the first one to go through it is the next map / map_restart.
+static DWORD WINAPI SlotDumpThread(LPVOID p)
+{
+    (void)p; Sleep(15000);   // after "Server started": every stock header is valid by then
+    SlotDump(1); return 0;
+}
+
 static void EarlyInstall(void)
 {
     g_heap = GetProcessHeap();
@@ -92,7 +102,15 @@ static void EarlyInstall(void)
     char* slash = strrchr(exeDir, '\\'); if (slash) *slash = 0;
     _snprintf(g_root, MAX_PATH - 1, "%s\\custom_scripts", exeDir);
     _snprintf(g_stockDir, MAX_PATH - 1, "%s\\stock", g_root);   // stock .gscbin for #include
+    _snprintf(g_cacheDir, MAX_PATH - 1, "%s\\.cache", g_root);   // compiled pairs (gsc_cache dvar)
+    CreateDirectoryA(g_cacheDir, NULL);
     g_hotCompile = HotCompile;   // TeknoGSC: compile .gsc sources on first fetch
+    {   // gsc_slotdump 1: print the stock slot of every gametype once the engine can answer (read-only)
+        char cfg[MAX_PATH]; _snprintf(cfg, sizeof(cfg) - 1, "%s\\admin\\Server.cfg", exeDir);
+        HANDLE hc = CreateFileA(cfg, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (hc != INVALID_HANDLE_VALUE) { char b[8192]; DWORD n = 0; ReadFile(hc, b, sizeof(b) - 1, &n, NULL); CloseHandle(hc); b[n] = 0;
+            if (strstr(b, "gsc_slotdump") && strstr(strstr(b, "gsc_slotdump"), "1")) g_slotDump = 1; }
+    }
     char logPath[MAX_PATH]; _snprintf(logPath, MAX_PATH - 1, "%s\\gsc_hook.log", exeDir);
     g_log = CreateFileA(logPath, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
 
@@ -134,6 +152,7 @@ static void EarlyInstall(void)
         Log("read-hook: site not at expected state (%02X)", readSite[0]);
     }
     InstallLoadScriptHook(base, preferred);
+    InstallEntryHook();   // TeknoGSC: the server-frame init site, before any map load can reach it
     InstallCrashCatch();
     InstallConLog(); ConLog_Enable(1); InstallFarLog(); InstallComErrorLog(); InstallScrErrorLog(); InstallSysErrorLog(); InstallFixupFix(); InstallBotCmd(); InstallExitLog();
     if (GetEnvironmentVariableA("GSC_HOOK_DUMP", NULL, 0) > 0) { InstallStockDump(); }
@@ -144,6 +163,7 @@ static void EarlyInstall(void)
     CreateThread(NULL, 0, HookTeknoThread, NULL, 0, NULL);
     WriteJump(callSite, (void*)HookFindAsset);
     Log("early: hooks installed (find %p, ready %p, root=%s)", callSite, readySite, g_root);
+    if (g_slotDump) CreateThread(NULL, 0, SlotDumpThread, NULL, 0, NULL);
 }
 
 __declspec(dllexport) void* WINAPI Direct3DCreate9(UINT sdkVersion)

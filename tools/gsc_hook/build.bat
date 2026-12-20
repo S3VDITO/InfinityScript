@@ -38,8 +38,8 @@ msbuild "%XSK%\build\xsk.slnx" -p:Configuration=release -p:Platform=Win32 -m -v:
 
 cd loader
 cl /nologo /c /EHsc /std:c++20 /MT /O2 /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /I"%XSK%\include" hotload.cpp /Fo:hotload.obj || exit /b 1
-cl /nologo /c /O2 /DWIN32_LEAN_AND_MEAN d3d9.c addtestclient.c memdiag.c crashcatch.c botcmd.c conlog.c stockdump.c farlog.c fixupfix.c caselog.c canonlog.c stackdump.c exitlog.c || exit /b 1
-link /nologo /DLL /DEF:d3d9.def /OUT:..\dist\d3d9.dll d3d9.obj addtestclient.obj memdiag.obj crashcatch.obj botcmd.obj conlog.obj stockdump.obj farlog.obj fixupfix.obj caselog.obj canonlog.obj stackdump.obj exitlog.obj hotload.obj "%LIBDIR%\xsk-gsc.lib" "%LIBDIR%\xsk-utils.lib" "%LIBDIR%\zlib.lib" kernel32.lib user32.lib advapi32.lib || exit /b 1
+cl /nologo /c /O2 /DWIN32_LEAN_AND_MEAN d3d9.c addtestclient.c memdiag.c crashcatch.c botcmd.c conlog.c stockdump.c farlog.c fixupfix.c caselog.c canonlog.c stackdump.c exitlog.c entryhook.c || exit /b 1
+link /nologo /DLL /DEF:d3d9.def /OUT:..\dist\d3d9.dll d3d9.obj addtestclient.obj memdiag.obj crashcatch.obj botcmd.obj conlog.obj stockdump.obj farlog.obj fixupfix.obj caselog.obj canonlog.obj stackdump.obj exitlog.obj entryhook.obj hotload.obj "%LIBDIR%\xsk-gsc.lib" "%LIBDIR%\xsk-utils.lib" "%LIBDIR%\zlib.lib" kernel32.lib user32.lib advapi32.lib || exit /b 1
 del *.obj 2>nul
 del ..\dist\d3d9.lib ..\dist\d3d9.exp 2>nul
 echo done: dist\d3d9.dll

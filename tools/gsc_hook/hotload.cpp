@@ -72,6 +72,31 @@ static bool unpack_asset(std::vector<xsk::u8> const& bin, std::vector<xsk::u8>& 
     return true;
 }
 
+// One context for token lookups (the IW5 PC token table, ~31k names). Created once.
+static gsc::iw5_pc::context* TokenCtx()
+{
+    static gsc::iw5_pc::context* ctx = nullptr;
+    if (!ctx) ctx = new gsc::iw5_pc::context(gsc::instance::server, gsc::system::pc32);
+    return ctx;
+}
+
+// The engine asks for stock scripts by their token id, passed as a decimal string ("987" =
+// maps/mp/gametypes/_globallogic). Translate it to the engine path so custom_scripts/<path>.gsc
+// can override it. Returns 0 when the id is unknown.
+extern "C" int HotTokenName(unsigned long id, char* out, int outLen)
+{
+    try
+    {
+        if (!out || outLen <= 0) return 0;
+        out[0] = 0;
+        auto name = TokenCtx()->token_name(static_cast<xsk::u32>(id));
+        if (name.empty() || name.starts_with("_id_")) return 0;   // unknown id: token_name returns "_id_XXXX"
+        strncpy(out, name.c_str(), outLen - 1); out[outLen - 1] = 0;
+        return 1;
+    }
+    catch (...) { return 0; }
+}
+
 extern "C" int HotCompile(const char* gscPath, const char* workdir, int noTokenSlots,
                           unsigned char** outStack, unsigned long* outStackLen,
                           unsigned char** outCode, unsigned long* outCodeLen, char* err, int errLen)
