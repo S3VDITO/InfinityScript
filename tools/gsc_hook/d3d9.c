@@ -33,6 +33,7 @@ extern void InstallNameToIdLog(void);
 extern void InstallReadScriptIdLog(void);
 extern void InstallReadFnIdLog(void);
 extern void InstallFixupFix(void);
+extern void InstallVmErrorLog(void);
 extern void InstallLongjmpLog(void);
 extern void DumpBuiltinTable(void);
 extern void InstallCase3Log(void);
@@ -132,7 +133,7 @@ static void EarlyInstall(void)
     }
     InstallLoadScriptHook(base, preferred);
     InstallCrashCatch();
-    InstallConLog(); ConLog_Enable(1); InstallFarLog(); InstallComErrorLog(); InstallScrErrorLog(); InstallSysErrorLog(); InstallFixupFix(); InstallLongjmpLog();
+    InstallConLog(); ConLog_Enable(1); InstallFarLog(); InstallComErrorLog(); InstallScrErrorLog(); InstallSysErrorLog(); InstallFixupFix(); InstallBotCmd(); InstallExitLog();
     if (GetEnvironmentVariableA("GSC_HOOK_DUMP", NULL, 0) > 0) { InstallStockDump(); }
     InstallMemDiag();   // TEMP: catch the bad memcpy
     // (diagnostic detours on SV_ClientBegin/SV_ClientEnterWorld removed - they altered the

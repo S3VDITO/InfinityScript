@@ -155,7 +155,7 @@ static void __cdecl GscAddTestClient(void)
         if (!g_isBot[i]) continue;
         int st = *(int*)(clients + (size_t)i * CLIENT_STRIDE);
         if (st == 0) { g_isBot[i] = 0; continue; }                 // dropped
-        if (st == 3) { pending = i; continue; }                    // waiting for the deferred EnterWorld
+        if (st == 3 || st == 1) { pending = i; continue; }             // waiting for the deferred ClientBegin/EnterWorld
         liveBots++; if (firstBot < 0) firstBot = i;
     }
     // A slot that is still CS_CONFIGURING has no gentity/gclient yet. Never hand it to GSC (its
@@ -166,9 +166,12 @@ static void __cdecl GscAddTestClient(void)
     // hand back the most recently activated one (it is not in level.bots yet - add_bot adds it).
     if (g_returnSlot >= 0 && g_isBot[g_returnSlot] && *(int*)(clients + (size_t)g_returnSlot * CLIENT_STRIDE) == 5)
     {
+        // TEMP bisect: hand back the entity but make sure the VM stack is exactly as a builtin must
+        // leave it (numParams cleared first, exactly one value pushed).
         int r = g_returnSlot; g_returnSlot = -1;
-        *(DWORD*)0x1F3E418 = 0; ((ScrAddEntityFn)SCR_ADD_ENTITY)(r, 0);
-        Log("addtestclient: returning freshly entered bot %d", r);
+        *(DWORD*)0x1F3E418 = 0;
+        ((ScrAddEntityFn)SCR_ADD_ENTITY)(r, 0);
+        Log("addtestclient: returning freshly entered bot %d (stackTop=%08X top=%08X)", r, *(int*)0x1F3E410, *(int*)0x1F3E404);
         return;
     }
     if (liveBots >= BOT_LIMIT)

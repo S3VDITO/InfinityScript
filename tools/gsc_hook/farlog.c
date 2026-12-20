@@ -106,7 +106,9 @@ typedef void (__cdecl *SysErrorFn)(const char* fmt, int a1, int a2, int a3);
 static BYTE g_sysStub[48];
 static void __cdecl SysErrorHook(const char* fmt, int a1, int a2, int a3)
 {
-    extern void Case3Dump(void); Case3Dump();
+    // Log the caller and the raw args first: a garbage fmt means Sys_Error was reached with a
+    // corrupted stack, and the formatted line alone cannot tell us who did it.
+    { DWORD ret = *(DWORD*)_AddressOfReturnAddress(); Log("Sys_Error: caller=%08X fmt=%p a1=%08X a2=%08X a3=%08X", ret, fmt, a1, a2, a3); }
     char buf[512];
     __try { _snprintf(buf, sizeof(buf) - 1, fmt ? fmt : "(null)", a1, a2, a3); buf[sizeof(buf)-1] = 0; } __except(EXCEPTION_EXECUTE_HANDLER) { buf[0] = 0; }
     for (char* q = buf; *q; q++) if (*q == '\n' || *q == '\r') *q = ' ';
@@ -223,26 +225,16 @@ void InstallReadFnIdLog(void)
 // lives at DAT_01f3db98 + depth*0x40. Hook the CRT longjmp and log the caller + the last opcode.
 typedef void (__cdecl *LongjmpFn)(void* buf, int val);
 static BYTE g_ljStub[32];
+static LONG g_vmerrLog = 0;
 static void __cdecl LongjmpHook(void* buf, int val)
 {
-    __try {
-    DWORD ret = *(DWORD*)_AddressOfReturnAddress();
-    if ((ULONG_PTR)buf >= 0x1F3DB98 && (ULONG_PTR)buf < 0x1F3DB98 + 0x40 * 64)
+    // NO __try here: longjmp unwinding through an SEH frame is undefined on x86 MSVC and froze the
+    // server once. Only plain reads + one WriteFile through Log.
+    if ((ULONG_PTR)buf >= 0x1F3DB98 && (ULONG_PTR)buf < 0x1F3DB98 + 0x40 * 64 && g_vmerrLog < 60)
     {
-        // EBP chain: frame0 = FUN_004dc680 (no locals) -> ret. Walk up to 6 frames and log code addresses.
-        DWORD ebp; __asm { mov ebp, ebp }
-        char chain[256]; int n = _snprintf(chain, sizeof(chain) - 1, "%08X", ret);
-        for (int i = 0; i < 7; i++) {
-            DWORD* f = (DWORD*)*(DWORD*)ebp; if (!f || (ULONG_PTR)f < 0x10000 || (ULONG_PTR)f > 0x2000000) break;
-            DWORD r = f[1]; ebp = (DWORD)f;
-            if (r >= 0x401000 && r < 0x600000) n += _snprintf(chain + n, sizeof(chain) - n - 1, " %08X", r);
-        }
-        // dump the top 6 VM stack slots (type, value) and the 3 frames above ret
-        DWORD top = *(DWORD*)0x1F3E410; char stk[256]; int m = _snprintf(stk, sizeof(stk) - 1, "stack:");
-        for (int i = 1; i <= 6 && m < 200; i++) { DWORD* sl = (DWORD*)(top - 8 * (size_t)i); if ((ULONG_PTR)sl < 0x1F3DB98 || (ULONG_PTR)sl > 0x1F3E410) break; m += _snprintf(stk + m, sizeof(stk) - m - 1, " [t%d v%08X]", sl[1], sl[0]); }
-        Log("VMERR: longjmp val=%d depth=%d codecur=%08X chain=%s %s", val, *(int*)0x1F3BB7C, *(int*)0x1F3E3DC, chain, stk);
+        g_vmerrLog++;
+        Log("VMERR: longjmp val=%d depth=%d codecur=%08X", val, *(int*)0x1F3BB7C, *(int*)0x1F3E3DC);
     }
-    } __except(EXCEPTION_EXECUTE_HANDLER) { }
     ((LongjmpFn)g_ljStub)(buf, val);
 }
 void InstallLongjmpLog(void)
@@ -273,9 +265,39 @@ void DumpBuiltinTable(void)
 {
     DWORD* A = (DWORD*)0x1BF84E4; int stubs = 0, zeros = 0;
     for (int i = 0; i < 420; i++) { if (A[i] == 0x47B700) stubs++; else if (A[i] == 0) zeros++; }
-    Log("builtins: stubs=%d zeros=%d (of 420); 157=%08X 202=%08X 203=%08X 0x98=%08X 0x28=%08X 0xCA=%08X",
-        stubs, zeros, A[157], A[202], A[203], A[0x98], A[0x28], A[0xCA]);
+    Log("builtins: stubs=%d zeros=%d (of 420); 157=%08X 202=%08X 203=%08X 0x98=%08X 0x28=%08X 0xCA=%08X", stubs, zeros, A[157], A[202], A[203], A[0x98], A[0x28], A[0xCA]);
+    Log("builtins: 87=%08X 88=%08X 116=%08X 118=%08X 119=%08X 252=%08X 253=%08X", A[87], A[88], A[116], A[118], A[119], A[252], A[253]);
     char line[1024]; int n = 0;
     for (int i = 0; i < 420; i++) if (A[i] == 0x47B700) n += _snprintf(line + n, sizeof(line) - n - 1, "%d ", i);
     line[n] = 0; Log("builtins: stubbed ids: %s", line);
+}
+
+// ---- VM_Error (FUN_004DC680): log who raised it (return address) - covers type errors from builtins
+typedef void (__cdecl *VmErrorFn)(void);
+static BYTE g_veStub[16];
+static void __cdecl VmErrorHook(void)
+{
+    static LONG k = 0;
+    if (InterlockedIncrement(&k) < 80)
+    {
+        DWORD ret = *(DWORD*)_AddressOfReturnAddress();
+        DWORD ebp; __asm { mov ebp, ebp }
+        char chain[128]; int n = _snprintf(chain, sizeof(chain) - 1, "%08X", ret);
+        for (int i = 0; i < 4; i++) { DWORD* f = (DWORD*)*(DWORD*)ebp; if (!f || (ULONG_PTR)f < 0x10000 || (ULONG_PTR)f > 0x2000000) break; DWORD r = f[1]; ebp = (DWORD)f; if (r >= 0x401000 && r < 0x600000) n += _snprintf(chain + n, sizeof(chain) - n - 1, " %08X", r); }
+        Log("VMERR: VM_Error codecur=%08X chain=%s", *(int*)0x1F3E3DC, chain);
+    }
+    ((VmErrorFn)g_veStub)();
+}
+void InstallVmErrorLog(void)
+{
+    BYTE* fn = (BYTE*)0x4DC680;
+    // prologue: 83 3D xx xx xx xx 00 (CMP [flag],0) 75 xx (JNZ) = 8 bytes; use 8
+    static const int PROLOGUE = 8;
+    memcpy(g_veStub, fn, PROLOGUE); g_veStub[PROLOGUE] = 0xE9;
+    *(LONG*)(g_veStub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_veStub + PROLOGUE + 5));
+    DWORD op; VirtualProtect(g_veStub, sizeof(g_veStub), PAGE_EXECUTE_READWRITE, &op);
+    VirtualProtect(fn, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
+    fn[0] = 0xE9; *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)VmErrorHook - (LONG_PTR)(fn + 5)); memset(fn + 5, 0x90, PROLOGUE - 5);
+    VirtualProtect(fn, PROLOGUE, op, &op);
+    Log("VMERR: VM_Error hooked");
 }

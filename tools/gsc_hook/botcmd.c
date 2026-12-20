@@ -31,8 +31,8 @@ typedef float (__cdecl *Scr_GetFloatFn)(int param);
 typedef const char* (__cdecl *Scr_GetStringFn)(int param);
 typedef void* (__cdecl *Scr_GetEntityFn)(int param);       // returns gentity_t*
 #define Scr_GetNumParam() ((Scr_GetNumParamFn)0x4DE1B0)()
-#define Scr_GetInt(p) ((Scr_GetIntFn)0x4DD9A0)(p)
-#define Scr_GetFloat(p) ((Scr_GetFloatFn)0x4DD930)(p)
+#define Scr_GetInt(p) (SCR_GET_TYPE(p) == 6 ? ((Scr_GetIntFn)0x4DD7B0)(p) : (Log("botcmd: BAD TYPE int@%d type=%d op=%s", p, SCR_GET_TYPE(p), op), 0))   // type 6 = int (Ghidra Scr_AddInt 0x4DE1C0 stores 6); Scr_GetInt = 0x4DD7B0
+#define Scr_GetFloat(p) (SCR_GET_TYPE(p) == 5 ? ((Scr_GetFloatFn)0x4DD930)(p) : (Log("botcmd: BAD TYPE float@%d type=%d op=%s", p, SCR_GET_TYPE(p), op), 0.0f))   // type 5 = float
 #define Scr_GetString(p) ((Scr_GetStringFn)0x4DDB70)(p)
 #define Scr_GetEntity(p) ((Scr_GetEntityFn)0x4A6750)(p)
 #define SCR_GET_TYPE(p) ((int (__cdecl *)(int))0x4DE060)(p)
@@ -138,8 +138,10 @@ static void __declspec(naked) SvBotUsercmdGate(void)
         ret
     }
 }
+static LONG g_botFrameLogs = 0;
 static void __cdecl SvBotUsercmdBody(void* client)
 {
+    if (InterlockedIncrement(&g_botFrameLogs) < 6) Log("botcmd: SV_BotUsercmd client=%p (slot %d, state %d)", client, (int)(((BYTE*)client - (BYTE*)SVS_CLIENTS) / CLIENT_STRIDE), ((BYTE*)client >= (BYTE*)SVS_CLIENTS && (BYTE*)client < (BYTE*)SVS_CLIENTS + 64 * CLIENT_STRIDE) ? *(int*)client : -999);
     // The engine rebuilds the GSC builtin table on every FastFile (re)load, which wipes our two
     // dispatcher slots; re-assert them every frame (two compares when nothing changed).
     { DWORD* m = (DWORD*)(0x1BD8BF8 + (0x8000 | GSC_ID_SETRANK) * 4); DWORD* f = (DWORD*)(GSC_BUILTIN_TABLE + GSC_ID_SETARCHIVE * 4);
@@ -215,9 +217,21 @@ static void InstallBotUsercmdHook(void)
 // compiled. The Tekno adapter routes every bot call through ONE stock METHOD builtin whose slot
 // Tekno emptied (stub 0x47B700):   self setrank("botaction", "+attack")
 // Here that slot gets a dispatcher that branches on the first (string) argument.
+// Scr_AddUndefined = 0x4DE300 (Ghidra: "if (numParams) Scr_ClearOutParams(); if (top==limit) Sys_Error(overflow); push type 0").
+// 0x4DE2D0 is the raw pusher WITHOUT the ClearOutParams: calling it leaves the call's arguments on the
+// VM stack and every call leaks 8+ bytes -> "Internal script stack overflow" (Sys_Error, server hangs).
+#define Scr_AddUndefined() ((void (__cdecl *)(void))0x4DE300)()
+typedef void (__cdecl *ScrAddIntRawFn)(int);
+#define Scr_AddInt(v) ((ScrAddIntRawFn)0x4DE1C0)(v)
+
+// Every path out of this dispatcher MUST leave exactly one value on the VM stack: the compiler
+// emits OP_DecTop after each builtin call, and GSC code reads the result. Returning nothing
+// shifts the whole VM stack (next call's arguments land on the wrong slots -> "parameter is not
+// a const string" longjmp inside the engine -> corrupted VM cursor -> crash 0xDECA6).
 static void __cdecl GscBotDispatch(void)
 {
     int np = Scr_GetNumParam();
+    if (np < 1) { Scr_AddUndefined(); return; }
     // The stock game ALSO calls setrank (maps\mp\gametypes\_rank: "self setrank(x)", "ent setrank(a,b)")
     // with INT arguments, and our dispatcher sits in that slot. Reading such an argument as a string
     // raises a VM type error (Scr_GetString -> longjmp -> corrupted VM -> AV on the next opcode
@@ -228,7 +242,7 @@ static void __cdecl GscBotDispatch(void)
         // VM value types (Ghidra FUN_004dd7b0 / FUN_004dd9a0): 1 = object/entity, 2 = string (returned
         // by builtins), 6 = const/literal string (as pushed by OP_GetString). Ints are type 3.
         int t0 = SCR_GET_TYPE(0);
-        if (np <= 0 || (t0 != 2 && t0 != 6)) { if (g_logCalls < 400) { g_logCalls++; Log("botcmd: non-string arg0 (type %d, np %d) -> stock stub", t0, np); } return; }
+        if (np <= 0 || t0 != 2) { if (g_logCalls < 400) { g_logCalls++; Log("botcmd: non-string arg0 (type %d, np %d) -> stock stub", t0, np); } Scr_AddUndefined(); return; }
     }
     const char* op = Scr_GetString(0);
     if (g_logCalls < 400) g_logCalls++;
@@ -238,12 +252,12 @@ static void __cdecl GscBotDispatch(void)
         // the message must be a string; "text" + int in GSC yields a non-string value and
         // Scr_GetString would longjmp (kill the calling thread -> corrupted VM cursor -> crash)
         int t1 = SCR_GET_TYPE(1);
-        if (t1 == 2 || t1 == 6) { if (g_logCalls < 4000) Log("gsc: %s", Scr_GetString(1)); }
-        else { if (g_logCalls < 4000) Log("gsc: <non-string msg type %d>", t1); }
-        return;
+        if (t1 == 2) { if (g_logCalls < 4000) Log("gsc: %s", Scr_GetString(1)); }
+        else if (g_logCalls < 4000) Log("gsc: <non-string msg type %d>", t1);
+        Scr_AddUndefined(); return;
     }
-    if (!_stricmp(op, "fileexists") && np >= 2) { ((Scr_AddIntFn)0x4DE3A0)(0); return; }
-    if (!_stricmp(op, "fileread")) { return; }
+    if (!_stricmp(op, "fileexists") && np >= 2) { Scr_AddInt(0); return; }
+    if (!_stricmp(op, "fileread")) { Scr_AddUndefined(); return; }
     int n = SelfNum();
     if (n >= 0 && n < MAX_BOTS)
     {
@@ -260,10 +274,10 @@ static void __cdecl GscBotDispatch(void)
     else if (!_stricmp(op, "botangles") && np >= 4) { c->active = 1; c->pitch = (int)Scr_GetFloat(1); c->yaw = (int)Scr_GetFloat(2); c->roll = (int)Scr_GetFloat(3); }
     else if (!_stricmp(op, "botremoteangles") && np >= 3) { c->active = 1; c->remotePitch = Scr_GetInt(1); c->remoteYaw = Scr_GetInt(2); }
     else if (!_stricmp(op, "botmeleeparams") && np >= 3) { c->meleeTarget = Scr_GetInt(1); c->meleeDist = Scr_GetInt(2); }
-    else if (!_stricmp(op, "botisclientvisible")) { ((Scr_AddIntFn)0x4DE3A0)(1); }
+    else if (!_stricmp(op, "botisclientvisible")) { Scr_AddInt(1); }
     else if (!_stricmp(op, "printconsole") && np >= 2) { Log("gsc: %s", Scr_GetString(1)); }
-    else if (!_stricmp(op, "fileexists") && np >= 2) { ((Scr_AddIntFn)0x4DE3A0)(0); }
-    else if (!_stricmp(op, "fileread")) { /* return undefined: push nothing */ }
+    else if (!_stricmp(op, "fileexists") && np >= 2) { Scr_AddInt(0); }
+    else if (!_stricmp(op, "fileread")) { Scr_AddUndefined(); }
     }
     // anything else (the engine's own logprint use) falls through: the slot was an empty stub
 }
@@ -281,7 +295,7 @@ static void InstallBuiltins(void)
     VirtualProtect(m, 4, PAGE_EXECUTE_READWRITE, &op); *m = (DWORD)(void*)GscBotDispatch; VirtualProtect(m, 4, op, &op);
     VirtualProtect(f, 4, PAGE_EXECUTE_READWRITE, &op); *f = (DWORD)(void*)GscBotDispatch; VirtualProtect(f, 4, op, &op);
     Log("botcmd: dispatcher installed: method setrank (A[364]) + function setarchive (A[333])");
-    InstallBotUsercmdHook(); InstallCheckTimeoutsHook();
+    InstallBotUsercmdHook();   // CheckTimeouts hook disabled for bisect
 }
 
 void InstallBotCmd(void)

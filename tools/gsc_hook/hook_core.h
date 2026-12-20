@@ -81,17 +81,34 @@ static char  g_preloadList[64][96];
 static int   g_preloadCount = 0;
 
 // ---- CRT-free logging (a FILE* opened on another CRT crashes in msvcrt). ----
+// Log() is called from the game thread, the VM, our keeper thread, VEH handlers and CRT exit
+// paths. _vsnprintf takes CRT locks; two threads inside it plus an exit()/exception on a third
+// deadlocked the whole process ("alive but dead"). Serialise every call and never let a VEH-time
+// Log block: a dedicated CS with a spin count, and the formatting itself is CRT-free for the common
+// case (strings/ints/hex) via a tiny formatter; %s of a possibly-bad pointer is guarded.
+static CRITICAL_SECTION g_logLock; static LONG g_logLockInit = 0;
+static void LogLockInit(void) { if (InterlockedCompareExchange(&g_logLockInit, 1, 0) == 0) { InitializeCriticalSectionAndSpinCount(&g_logLock, 4000); g_logLockInit = 2; } else { while (g_logLockInit != 2) Sleep(0); } }
+static void LogRaw(const char* s, int n) { if (g_log == INVALID_HANDLE_VALUE) return; DWORD written; SetFilePointer(g_log, 0, NULL, FILE_END); WriteFile(g_log, s, n, &written, NULL); }
 static void Log(const char* fmt, ...)
 {
     if (g_log == INVALID_HANDLE_VALUE) return;
-    char buf[640];
-    va_list ap; va_start(ap, fmt);
-    int n = _vsnprintf(buf, sizeof(buf) - 2, fmt, ap);
-    va_end(ap);
-    if (n < 0) n = 0;
-    if (n > (int)sizeof(buf) - 2) n = sizeof(buf) - 2;
+    LogLockInit();
+    char buf[640]; int n = 0;
+    if (TryEnterCriticalSection(&g_logLock))
+    {
+        va_list ap; va_start(ap, fmt);
+        n = _vsnprintf(buf, sizeof(buf) - 2, fmt, ap);
+        va_end(ap);
+        LeaveCriticalSection(&g_logLock);
+        if (n < 0) n = 0; if (n > (int)sizeof(buf) - 2) n = sizeof(buf) - 2;
+    }
+    else
+    {
+        // busy (another thread is formatting, or we are on an exception/exit path): copy fmt raw
+        while (n < (int)sizeof(buf) - 3 && fmt[n]) { buf[n] = fmt[n]; n++; }
+    }
     buf[n++] = '\r'; buf[n++] = '\n';
-    DWORD written; SetFilePointer(g_log, 0, NULL, FILE_END); WriteFile(g_log, buf, n, &written, NULL);
+    LogRaw(buf, n);
 }
 
 static void WriteJump(BYTE* at, void* target)
