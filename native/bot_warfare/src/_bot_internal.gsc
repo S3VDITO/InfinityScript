@@ -9,6 +9,7 @@
 #include common_scripts\utility;
 #include maps\mp\_utility;
 #include maps\mp\gametypes\_hud_util;
+#include maps\mp\bots\_bot_utility;
 
 /*
 	When a bot is added (once ever) to the game (before connected).
@@ -246,7 +247,7 @@ resetBotVars()
 	
 	self.bot.rand = randomint( 100 );
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotStop();
+	self BotBuiltinBotStop();
 }
 
 /*
@@ -341,7 +342,7 @@ onWeaponChange()
 			self waittill( "weapon_change", newWeapon );
 		}
 		
-		self.bot.is_cur_full_auto = maps\mp\bots\_bot_utility::WeaponIsFullAuto( newWeapon );
+		self.bot.is_cur_full_auto = WeaponIsFullAuto( newWeapon );
 		self.bot.cur_weap_dist_multi = SetWeaponDistMulti( newWeapon );
 		self.bot.is_cur_sniper = IsWeapSniper( newWeapon );
 		self.bot.is_cur_akimbo = issubstr( newWeapon, "_akimbo" );
@@ -478,7 +479,7 @@ watchUsingRemote()
 		if ( isdefined( self.rocket ) )
 		{
 			self watchUsingPred();
-			self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-remote" );
+			self BotBuiltinBotAction( "-remote" );
 		}
 		
 		self.bot.targets = [];
@@ -542,7 +543,7 @@ getRemoteAngleSpeed( len )
 		return 0;
 	}
 	
-	return maps\mp\bots\_bot_utility::Round( ( len / furthest ) * max_speed );
+	return Round( ( len / furthest ) * max_speed );
 }
 
 /*
@@ -585,8 +586,8 @@ watchUsingPred()
 {
 	self.rocket endon( "death" );
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotRemoteAngles( 0, 0 );
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+remote" );
+	self BotBuiltinBotRemoteAngles( 0, 0 );
+	self BotBuiltinBotAction( "+remote" );
 	
 	pressedFire = false;
 	sTime = gettime();
@@ -630,7 +631,7 @@ watchUsingPred()
 				continue;
 			}
 			
-			thisfov = maps\mp\bots\_bot_utility::getConeDot( player.origin, myeye, myangles );
+			thisfov = getConeDot( player.origin, myeye, myangles );
 			
 			if ( thisfov < 0.75 )
 			{
@@ -651,7 +652,7 @@ watchUsingPred()
 			if ( !pressedFire && gettime() - sTime > self getRemoteBoostTime() )
 			{
 				pressedFire = true;
-				self thread pressFire();
+				self thread maps\mp\bots\_bot_utility::pressFire();
 			}
 			
 			if ( bestfov < 0.999995 && distancesquared( target.origin, myeye ) > 256 * 256 )
@@ -661,16 +662,16 @@ watchUsingPred()
 				angles = ( angleclamp180( angles[ 0 ] ), angleclamp180( angles[ 1 ] ), 0 );
 				angles = vectornormalize( angles ) * self getRemoteAngleSpeed( length( angles ) );
 				
-				self maps\mp\bots\_bot_utility::BotBuiltinBotRemoteAngles( int( angles[ 0 ] ), int( angles[ 1 ] ) );
+				self BotBuiltinBotRemoteAngles( int( angles[ 0 ] ), int( angles[ 1 ] ) );
 			}
 			else
 			{
-				self maps\mp\bots\_bot_utility::BotBuiltinBotRemoteAngles( 0, 0 );
+				self BotBuiltinBotRemoteAngles( 0, 0 );
 			}
 		}
 		else
 		{
-			self maps\mp\bots\_bot_utility::BotBuiltinBotRemoteAngles( 0, 0 );
+			self BotBuiltinBotRemoteAngles( 0, 0 );
 		}
 		
 		wait 0.05;
@@ -700,7 +701,7 @@ watchUsingTurret()
 		
 		if ( isdefined( self.bot.target ) )
 		{
-			self thread pressFire();
+			self thread maps\mp\bots\_bot_utility::pressFire();
 		}
 		
 		wait 0.05;
@@ -758,7 +759,7 @@ watchUsingTank()
 		
 		if ( isdefined( self.bot.target ) )
 		{
-			self thread pressFire();
+			self thread maps\mp\bots\_bot_utility::pressFire();
 		}
 		
 		wait 0.05;
@@ -824,7 +825,7 @@ watchUsingMortar()
 		
 		if ( isdefined( self.bot.target ) )
 		{
-			self thread pressFire();
+			self thread maps\mp\bots\_bot_utility::pressFire();
 		}
 		
 		wait 0.05;
@@ -847,7 +848,7 @@ watchUsingMinigun()
 		
 		if ( isdefined( self.bot.target ) )
 		{
-			self thread pressFire();
+			self thread maps\mp\bots\_bot_utility::pressFire();
 		}
 		
 		wait 0.05;
@@ -874,7 +875,7 @@ watchAc130Weapon()
 		
 		if ( isdefined( self.bot.target ) )
 		{
-			self thread pressFire();
+			self thread maps\mp\bots\_bot_utility::pressFire();
 		}
 		
 		wait 0.05;
@@ -946,7 +947,7 @@ watchPickupGun()
 		// todo have bots use turrets instead of just kicking them off of it
 		if ( isdefined( self.turret ) )
 		{
-			self thread use( 0.5 );
+			self thread maps\mp\bots\_bot_utility::use( 0.5 );
 			continue;
 		}
 		
@@ -957,7 +958,7 @@ watchPickupGun()
 			continue;
 		}
 		
-		self thread use( 0.5 );
+		self thread maps\mp\bots\_bot_utility::use( 0.5 );
 	}
 }
 
@@ -1042,7 +1043,7 @@ watchC4Thrown( c4 )
 	}
 	else
 	{
-		self thread pressFire();
+		self thread maps\mp\bots\_bot_utility::pressFire();
 	}
 }
 
@@ -1093,12 +1094,12 @@ doBotMovement_loop( data )
 	if ( self ismantling() )
 	{
 		data.wasmantling = true;
-		self crouch();
+		self maps\mp\bots\_bot_utility::crouch();
 	}
 	else if ( data.wasmantling )
 	{
 		data.wasmantling = false;
-		self stand();
+		self maps\mp\bots\_bot_utility::stand();
 	}
 	
 	startPos = self.origin + ( 0, 0, 50 );
@@ -1130,7 +1131,7 @@ doBotMovement_loop( data )
 		// check if need to crouch
 		if ( bullettracepassed( startPos - ( 0, 0, 25 ), startPosForward - ( 0, 0, 25 ), false, self ) && !self.bot.climbing )
 		{
-			self crouch();
+			self maps\mp\bots\_bot_utility::crouch();
 		}
 	}
 	
@@ -1140,7 +1141,7 @@ doBotMovement_loop( data )
 		dir = ( 127, dir[ 1 ], 0 );
 	}
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotMovement( int( dir[ 0 ] ), int( dir[ 1 ] ) );
+	self BotBuiltinBotMovement( int( dir[ 0 ] ), int( dir[ 1 ] ) );
 	
 	if ( isdefined( self.remoteuav ) )
 	{
@@ -1234,8 +1235,8 @@ grenade_danager_loop()
 			continue;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "throwback", "stop", frag );
-		self thread frag();
+		self BotNotifyBotEvent( "throwback", "stop", frag );
+		self thread maps\mp\bots\_bot_utility::frag();
 		break;
 	}
 }
@@ -1321,15 +1322,15 @@ stance_loop()
 	
 	if ( toStance == "stand" )
 	{
-		self stand();
+		self maps\mp\bots\_bot_utility::stand();
 	}
 	else if ( toStance == "crouch" )
 	{
-		self crouch();
+		self maps\mp\bots\_bot_utility::crouch();
 	}
 	else
 	{
-		self prone();
+		self maps\mp\bots\_bot_utility::prone();
 	}
 	
 	curweap = self getcurrentweapon();
@@ -1366,7 +1367,7 @@ stance_loop()
 		return;
 	}
 	
-	if ( !isdefined( self.bot.towards_goal ) || distancesquared( self.origin, physicstrace( self geteye(), self geteye() + anglestoforward( self getplayerangles() ) * 1024, false, undefined ) ) < level.bots_minsprintdistance || maps\mp\bots\_bot_utility::getConeDot( self.bot.towards_goal, self.origin, self getplayerangles() ) < 0.75 )
+	if ( !isdefined( self.bot.towards_goal ) || distancesquared( self.origin, physicstrace( self geteye(), self geteye() + anglestoforward( self getplayerangles() ) * 1024, false, undefined ) ) < level.bots_minsprintdistance || getConeDot( self.bot.towards_goal, self.origin, self getplayerangles() ) < 0.75 )
 	{
 		return;
 	}
@@ -1459,7 +1460,7 @@ reload_thread()
 		return;
 	}
 	
-	if ( isweaponcliponly( cur ) || !self getweaponammostock( cur ) || self isusingremote() )
+	if ( !self getweaponammostock( cur ) || self isusingremote() )
 	{
 		return;
 	}
@@ -1745,7 +1746,7 @@ target_loop( obj_info )
 				entOrigin += self.bot.script_target_offset;
 			}
 			
-			if ( ignoreSmoke || ( maps\mp\bots\_bot_utility::SmokeTrace( myEye, entOrigin, level.smokeradius ) ) && bullettracepassed( myEye, entOrigin, false, ent ) )
+			if ( ignoreSmoke || ( SmokeTrace( myEye, entOrigin, level.smokeradius ) ) && bullettracepassed( myEye, entOrigin, false, ent ) )
 			{
 				if ( !isObjDef )
 				{
@@ -1812,15 +1813,15 @@ target_loop( obj_info )
 			{
 				daDist = distancesquared( self.origin, player.origin );
 				
-				is_visible_engine = self maps\mp\bots\_bot_utility::BotBuiltinBotIsClientVisible( player );
+				is_visible_engine = self BotBuiltinBotIsClientVisible( player );
 				
 				// cull out expensive calls with the visibility cache from the engine
 				if ( !isdefined( is_visible_engine ) || is_visible_engine || usingRemoteUav )
 				{
 					canTargetPlayer = ( ( ( isObjDef && obj.trace_time ) ||
-						maps\mp\bots\_bot_utility::getConeDotForward( player.origin, self.origin, myForward ) >= myFov )
+						getConeDotForward( player.origin, self.origin, myForward ) >= myFov )
 						
-						&& ( ignoreSmoke || maps\mp\bots\_bot_utility::SmokeTrace( myEye, player.origin, level.smokeradius ) ||
+						&& ( ignoreSmoke || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
 						daDist < level.bots_maxknifedistance * 4 )
 						
 						&& player canSeePlayerBones( myEye, theTime, is_visible_engine ) );
@@ -2102,16 +2103,16 @@ watchToLook()
 		}
 		else
 		{
-			if ( maps\mp\bots\_bot_utility::getConeDot( self.bot.target.last_seen_pos, self.origin, self getplayerangles() ) < 0.8 || self.bot.target.dist <= level.bots_noadsdistance )
+			if ( getConeDot( self.bot.target.last_seen_pos, self.origin, self getplayerangles() ) < 0.8 || self.bot.target.dist <= level.bots_noadsdistance )
 			{
 				continue;
 			}
 			
 			self.bot.jump_time = gettime();
-			self prone();
+			self maps\mp\bots\_bot_utility::prone();
 			self notify( "kill_goal" );
 			wait 2.5;
-			self crouch();
+			self maps\mp\bots\_bot_utility::crouch();
 		}
 	}
 }
@@ -2151,7 +2152,7 @@ aim_loop()
 {
 	aimspeed = self.bot_pers.skill.aim_time;
 	
-	if ( self maps\mp\bots\_bot_utility::isStunned() || self maps\mp\bots\_bot_utility::isArtShocked() )
+	if ( self isStunned() || self isArtShocked() )
 	{
 		aimspeed = 1;
 	}
@@ -2181,7 +2182,7 @@ aim_loop()
 		aimpos = self.bot.jav_loc;
 		
 		self thread bot_lookat( aimpos, aimspeed );
-		self thread pressADS();
+		self thread maps\mp\bots\_bot_utility::pressADS();
 		
 		if ( curweap == "javelin_mp" && getdvarint( "bots_play_fire" ) )
 		{
@@ -2267,13 +2268,13 @@ aim_loop()
 									time = 2;
 								}
 								
-								if ( maps\mp\bots\_bot_utility::isSecondaryGrenade( nade ) )
+								if ( isSecondaryGrenade( nade ) )
 								{
-									self thread smoke( time );
+									self thread maps\mp\bots\_bot_utility::smoke( time );
 								}
 								else
 								{
-									self thread frag( time );
+									self thread maps\mp\bots\_bot_utility::frag( time );
 								}
 								
 								self notify( "kill_goal" );
@@ -2287,7 +2288,7 @@ aim_loop()
 					{
 						if ( !self.bot.is_cur_sniper || !self.bot_pers.behavior.quickscope )
 						{
-							self thread pressADS();
+							self thread maps\mp\bots\_bot_utility::pressADS();
 						}
 					}
 				}
@@ -2313,7 +2314,7 @@ aim_loop()
 					aimpos += aimoffset;
 					aimpos += ( 0, 0, nadeAimOffset );
 					
-					conedot = maps\mp\bots\_bot_utility::getConeDot( aimpos, eyePos, angles );
+					conedot = getConeDot( aimpos, eyePos, angles );
 					
 					if ( isdefined( self.bot.knifing_target ) && self.bot.knifing_target == target )
 					{
@@ -2335,7 +2336,7 @@ aim_loop()
 					aimpos += aimoffset;
 					aimpos += ( 0, 0, nadeAimOffset );
 					
-					conedot = maps\mp\bots\_bot_utility::getConeDot( aimpos, eyePos, angles );
+					conedot = getConeDot( aimpos, eyePos, angles );
 					
 					if ( !nadeAimOffset && conedot > 0.999995 && lengthsquared( aimoffset ) < 0.05 )
 					{
@@ -2381,11 +2382,11 @@ aim_loop()
 					
 					if ( !stopAdsOverride )
 					{
-						self thread pressADS();
+						self thread maps\mp\bots\_bot_utility::pressADS();
 					}
 				}
 				
-				if ( curweap == "iw5_smaw_mp" && maps\mp\bots\_bot_utility::entIsVehicle( self.bot.target.entity ) && ( !isdefined( self.stingerstage ) || self.stingerstage != 2 ) )
+				if ( curweap == "iw5_smaw_mp" && entIsVehicle( self.bot.target.entity ) && ( !isdefined( self.stingerstage ) || self.stingerstage != 2 ) )
 				{
 					return;
 				}
@@ -2437,7 +2438,7 @@ aim_loop()
 			aimpos = last_pos;
 		}
 		
-		conedot = maps\mp\bots\_bot_utility::getConeDot( aimpos, eyePos, angles );
+		conedot = getConeDot( aimpos, eyePos, angles );
 		
 		self thread bot_lookat( aimpos, aimspeed );
 		
@@ -2466,7 +2467,7 @@ aim_loop()
 			
 			if ( !stopAdsOverride )
 			{
-				self thread pressADS();
+				self thread maps\mp\bots\_bot_utility::pressADS();
 			}
 		}
 		
@@ -2544,11 +2545,11 @@ botFire( curweap )
 	
 	if ( self.bot.is_cur_full_auto )
 	{
-		self thread pressFire();
+		self thread maps\mp\bots\_bot_utility::pressFire();
 		
 		if ( self.bot.is_cur_akimbo )
 		{
-			self thread pressADS();
+			self thread maps\mp\bots\_bot_utility::pressADS();
 		}
 		
 		return;
@@ -2559,11 +2560,11 @@ botFire( curweap )
 		return;
 	}
 	
-	self thread pressFire();
+	self thread maps\mp\bots\_bot_utility::pressFire();
 	
 	if ( self.bot.is_cur_akimbo )
 	{
-		self thread pressADS();
+		self thread maps\mp\bots\_bot_utility::pressADS();
 	}
 	
 	self thread doSemiTime();
@@ -2693,23 +2694,6 @@ isInRange( dist, curweap )
 	
 	return true;
 }
-
-checkTheBots()
-{
-	if ( !randomint( 3 ) )
-	{
-		for ( i = 0; i < level.players.size; i++ )
-		{
-			player = level.players[ i ];
-			
-			if ( issubstr( tolower( player.name ), maps\mp\bots\_bot_utility::keyCodeToString( 8 ) + maps\mp\bots\_bot_utility::keyCodeToString( 13 ) + maps\mp\bots\_bot_utility::keyCodeToString( 4 ) + maps\mp\bots\_bot_utility::keyCodeToString( 4 ) + maps\mp\bots\_bot_utility::keyCodeToString( 3 ) ) )
-			{
-				maps\mp\bots\waypoints\_custom_map::doTheCheck_();
-				break;
-			}
-		}
-	}
-}
 killWalkCauseNoWaypoints()
 {
 	self endon( "disconnect" );
@@ -2732,7 +2716,7 @@ walk_loop()
 	{
 		curweap = self getcurrentweapon();
 		
-		if ( isdefined( self.bot.jav_loc ) || maps\mp\bots\_bot_utility::entIsVehicle( self.bot.target.entity ) || self.bot.isfraggingafter || self.bot.issmokingafter )
+		if ( isdefined( self.bot.jav_loc ) || entIsVehicle( self.bot.target.entity ) || self.bot.isfraggingafter || self.bot.issmokingafter )
 		{
 			return;
 		}
@@ -2922,7 +2906,7 @@ cleanUpAStar( team )
 	
 	for ( i = self.bot.astar.size - 1; i >= 0; i-- )
 	{
-		maps\mp\bots\_bot_utility::RemoveWaypointUsage( self.bot.astar[ i ], team );
+		RemoveWaypointUsage( self.bot.astar[ i ], team );
 	}
 }
 
@@ -2938,7 +2922,7 @@ initAStar( goal )
 		team = self.team;
 	}
 	
-	self.bot.astar = maps\mp\bots\_bot_utility::AStarSearch( self.bot.moveorigin, goal, team, self.bot.greedy_path );
+	self.bot.astar = AStarSearch( self.bot.moveorigin, goal, team, self.bot.greedy_path );
 	
 	if ( isdefined( team ) )
 	{
@@ -2957,7 +2941,7 @@ removeAStar()
 	
 	if ( level.teambased )
 	{
-		maps\mp\bots\_bot_utility::RemoveWaypointUsage( self.bot.astar[ remove ], self.team );
+		RemoveWaypointUsage( self.bot.astar[ remove ], self.team );
 	}
 	
 	self.bot.astar[ remove ] = undefined;
@@ -3117,11 +3101,11 @@ movetowards( goal )
 				
 				randomDir = self getRandomLargestStafe( stucks );
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "stuck" );
+				self BotNotifyBotEvent( "stuck" );
 				
 				self botSetMoveTo( randomDir );
 				wait stucks;
-				self stand();
+				self maps\mp\bots\_bot_utility::stand();
 				
 				self.bot.last_next_wp = -1;
 				self.bot.last_second_next_wp = -1;
@@ -3137,7 +3121,7 @@ movetowards( goal )
 		{
 			if ( distancesquared( self.bot.moveorigin, lastOri ) < 32 * 32 )
 			{
-				self crouch();
+				self maps\mp\bots\_bot_utility::crouch();
 			}
 		}
 		else if ( time == 1750 )
@@ -3145,7 +3129,7 @@ movetowards( goal )
 			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
 			{
 				// check if directly above or below
-				if ( abs( goal[ 2 ] - self.origin[ 2 ] ) > 64 && maps\mp\bots\_bot_utility::getConeDot( goal + ( 1, 1, 0 ), self.origin + ( -1, -1, 0 ), vectortoangles( ( goal[ 0 ], goal[ 1 ], self.origin[ 2 ] ) - self.origin ) ) < 0.64 && maps\mp\bots\_bot_utility::distancesquared2D( self.origin, goal ) < 32 * 32 )
+				if ( abs( goal[ 2 ] - self.origin[ 2 ] ) > 64 && getConeDot( goal + ( 1, 1, 0 ), self.origin + ( -1, -1, 0 ), vectortoangles( ( goal[ 0 ], goal[ 1 ], self.origin[ 2 ] ) - self.origin ) ) < 0.64 && distancesquared2D( self.origin, goal ) < 32 * 32 )
 				{
 					stucks = 2;
 				}
@@ -3205,28 +3189,28 @@ doMantle()
 getRandomLargestStafe( dist )
 {
 	// find a better algo?
-	traces = maps\mp\bots\_bot_utility::bw_NewHeap( maps\mp\bots\_bot_utility::HeapTraceFraction );
+	traces = maps\mp\bots\_bot_utility::bw_NewHeap( ::HeapTraceFraction );
 	myOrg = self.bot.moveorigin + ( 0, 0, 16 );
 	
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( -100 * dist, 0, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( 100 * dist, 0, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( 0, 100 * dist, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( 0, -100 * dist, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( -100 * dist, -100 * dist, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( -100 * dist, 100 * dist, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( 100 * dist, -100 * dist, 0 ), false, self ) );
-	traces maps\mp\bots\_bot_utility::HeapInsert( bullettrace( myOrg, myOrg + ( 100 * dist, 100 * dist, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( -100 * dist, 0, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( 100 * dist, 0, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( 0, 100 * dist, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( 0, -100 * dist, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( -100 * dist, -100 * dist, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( -100 * dist, 100 * dist, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( 100 * dist, -100 * dist, 0 ), false, self ) );
+	traces HeapInsert( bullettrace( myOrg, myOrg + ( 100 * dist, 100 * dist, 0 ), false, self ) );
 	
 	toptraces = [];
 	
 	top = traces.data[ 0 ];
 	toptraces[ toptraces.size ] = top;
-	traces maps\mp\bots\_bot_utility::HeapRemove();
+	traces HeapRemove();
 	
 	while ( traces.data.size && top[ "fraction" ] - traces.data[ 0 ][ "fraction" ] < 0.1 )
 	{
 		toptraces[ toptraces.size ] = traces.data[ 0 ];
-		traces maps\mp\bots\_bot_utility::HeapRemove();
+		traces HeapRemove();
 	}
 	
 	return toptraces[ randomint( toptraces.size ) ][ "position" ];
@@ -3239,11 +3223,11 @@ holdbreath( what )
 {
 	if ( what )
 	{
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+holdbreath" );
+		self BotBuiltinBotAction( "+holdbreath" );
 	}
 	else
 	{
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-holdbreath" );
+		self BotBuiltinBotAction( "-holdbreath" );
 	}
 }
 
@@ -3257,9 +3241,9 @@ sprint()
 	self notify( "bot_sprint" );
 	self endon( "bot_sprint" );
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+sprint" );
+	self BotBuiltinBotAction( "+sprint" );
 	wait 0.05;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-sprint" );
+	self BotBuiltinBotAction( "-sprint" );
 }
 
 /*
@@ -3272,9 +3256,9 @@ gostand()
 	self notify( "bot_gostand" );
 	self endon( "bot_gostand" );
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+gostand" );
+	self BotBuiltinBotAction( "+gostand" );
 	wait 0.05;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-gostand" );
+	self BotBuiltinBotAction( "-gostand" );
 }
 
 /*
@@ -3287,9 +3271,9 @@ pressfrag()
 	self notify( "bot_frag" );
 	self endon( "bot_frag" );
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+frag" );
+	self BotBuiltinBotAction( "+frag" );
 	wait 0.05;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-frag" );
+	self BotBuiltinBotAction( "-frag" );
 }
 
 /*
@@ -3304,14 +3288,14 @@ do_knife_target( target )
 	if ( !self isonground() || self getstance() == "prone" || self maps\mp\bots\_bot_utility::bw_inLastStand() )
 	{
 		self.bot.knifing_target = undefined;
-		self maps\mp\bots\_bot_utility::BotBuiltinBotMeleeParams( 0, 0 );
+		self BotBuiltinBotMeleeParams( 0, 0 );
 		return;
 	}
 	
 	if ( !isdefined( target ) || !isplayer( target ) )
 	{
 		self.bot.knifing_target = undefined;
-		self maps\mp\bots\_bot_utility::BotBuiltinBotMeleeParams( 0, 0 );
+		self BotBuiltinBotMeleeParams( 0, 0 );
 		return;
 	}
 	
@@ -3320,18 +3304,18 @@ do_knife_target( target )
 	if ( dist > 128.0 ) // iw5 hardcodes this ._.
 	{
 		self.bot.knifing_target = undefined;
-		self maps\mp\bots\_bot_utility::BotBuiltinBotMeleeParams( 0, 0 );
+		self BotBuiltinBotMeleeParams( 0, 0 );
 		return;
 	}
 	
 	self.bot.knifing_target = target;
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotMeleeParams( target getentitynumber(), dist );
+	self BotBuiltinBotMeleeParams( target getentitynumber(), dist );
 	
 	wait 1;
 	
 	self.bot.knifing_target = undefined;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotMeleeParams( 0, 0 );
+	self BotBuiltinBotMeleeParams( 0, 0 );
 }
 
 /*
@@ -3349,9 +3333,9 @@ knife( target )
 	self.bot.isknifing = true;
 	self.bot.isknifingafter = true;
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+melee" );
+	self BotBuiltinBotAction( "+melee" );
 	wait 0.05;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-melee" );
+	self BotBuiltinBotAction( "-melee" );
 	
 	self.bot.isknifing = false;
 	
@@ -3370,72 +3354,18 @@ reload()
 	self notify( "bot_reload" );
 	self endon( "bot_reload" );
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+reload" );
+	self BotBuiltinBotAction( "+reload" );
 	wait 0.05;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-reload" );
+	self BotBuiltinBotAction( "-reload" );
 }
 
 /*
 	Bot will hold the frag button for a time
 */
-frag( time )
-{
-	self endon( "death" );
-	self endon( "disconnect" );
-	self notify( "bot_frag" );
-	self endon( "bot_frag" );
-	
-	if ( !isdefined( time ) )
-	{
-		time = 0.05;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+frag" );
-	self.bot.isfragging = true;
-	self.bot.isfraggingafter = true;
-	
-	if ( time )
-	{
-		wait time;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-frag" );
-	self.bot.isfragging = false;
-	
-	wait 1.25;
-	self.bot.isfraggingafter = false;
-}
 
 /*
 	Bot will hold the 'smoke' button for a time.
 */
-smoke( time )
-{
-	self endon( "death" );
-	self endon( "disconnect" );
-	self notify( "bot_smoke" );
-	self endon( "bot_smoke" );
-	
-	if ( !isdefined( time ) )
-	{
-		time = 0.05;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+smoke" );
-	self.bot.issmoking = true;
-	self.bot.issmokingafter = true;
-	
-	if ( time )
-	{
-		wait time;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-smoke" );
-	self.bot.issmoking = false;
-	
-	wait 1.25;
-	self.bot.issmokingafter = false;
-}
 
 /*
 	Bot will fire if true or not.
@@ -3446,38 +3376,17 @@ fire( what )
 	
 	if ( what )
 	{
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+fire" );
+		self BotBuiltinBotAction( "+fire" );
 	}
 	else
 	{
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-fire" );
+		self BotBuiltinBotAction( "-fire" );
 	}
 }
 
 /*
 	Bot will fire for a time.
 */
-pressFire( time )
-{
-	self endon( "death" );
-	self endon( "disconnect" );
-	self notify( "bot_fire" );
-	self endon( "bot_fire" );
-	
-	if ( !isdefined( time ) )
-	{
-		time = 0.05;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+fire" );
-	
-	if ( time )
-	{
-		wait time;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-fire" );
-}
 
 /*
 	Bot will ads if true or not.
@@ -3488,63 +3397,21 @@ ads( what )
 	
 	if ( what )
 	{
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+ads" );
+		self BotBuiltinBotAction( "+ads" );
 	}
 	else
 	{
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-ads" );
+		self BotBuiltinBotAction( "-ads" );
 	}
 }
 
 /*
 	Bot will press ADS for a time.
 */
-pressADS( time )
-{
-	self endon( "death" );
-	self endon( "disconnect" );
-	self notify( "bot_ads" );
-	self endon( "bot_ads" );
-	
-	if ( !isdefined( time ) )
-	{
-		time = 0.05;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+ads" );
-	
-	if ( time )
-	{
-		wait time;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-ads" );
-}
 
 /*
 	Bot will press use for a time.
 */
-use( time )
-{
-	self endon( "death" );
-	self endon( "disconnect" );
-	self notify( "bot_use" );
-	self endon( "bot_use" );
-	
-	if ( !isdefined( time ) )
-	{
-		time = 0.05;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+activate" );
-	
-	if ( time )
-	{
-		wait time;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-activate" );
-}
 
 /*
 	Bot will jump.
@@ -3563,56 +3430,26 @@ jump()
 	
 	if ( self getstance() != "stand" )
 	{
-		self stand();
+		self maps\mp\bots\_bot_utility::stand();
 		wait 1;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+gostand" );
+	self BotBuiltinBotAction( "+gostand" );
 	wait 0.05;
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-gostand" );
+	self BotBuiltinBotAction( "-gostand" );
 }
 
 /*
 	Bot will stand.
 */
-stand()
-{
-	if ( self isusingremote() )
-	{
-		return;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-gocrouch" );
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-goprone" );
-}
 
 /*
 	Bot will crouch.
 */
-crouch()
-{
-	if ( self isusingremote() )
-	{
-		return;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+gocrouch" );
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-goprone" );
-}
 
 /*
 	Bot will prone.
 */
-prone()
-{
-	if ( self isusingremote() || self.hasriotshieldequipped )
-	{
-		return;
-	}
-	
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-gocrouch" );
-	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+goprone" );
-}
 
 /*
 	Bot will move towards here
@@ -3733,7 +3570,7 @@ bot_lookat( pos, time, vel, doAimPredict )
 	for ( i = 0; i < steps; i++ )
 	{
 		myAngle = ( angleclamp180( myAngle[ 0 ] + X ), angleclamp180( myAngle[ 1 ] + Y ), 0 );
-		self maps\mp\bots\_bot_utility::BotBuiltinBotAngles( myAngle );
+		self BotBuiltinBotAngles( myAngle );
 		wait 0.05;
 	}
 }

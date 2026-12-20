@@ -9,6 +9,7 @@
 #include common_scripts\utility;
 #include maps\mp\_utility;
 #include maps\mp\gametypes\_hud_util;
+#include maps\mp\bots\_bot_utility;
 
 /*
 	When the bot gets added into the game.
@@ -19,12 +20,9 @@ bw_added()
 	
 	self setplayerdata( "experience", self bot_get_rank() );
 	self setplayerdata( "prestige", self bot_get_prestige() );
-	
 	self setplayerdata( "cardTitle", maps\mp\bots\_bot_utility::bw_random( getCardTitles() ) );
 	self setplayerdata( "cardIcon", maps\mp\bots\_bot_utility::bw_random( getCardIcons() ) );
-	
 	self setClasses();
-	
 	self set_diff();
 }
 
@@ -74,7 +72,7 @@ bot_get_prestige()
 				continue;
 			}
 			
-			if ( player maps\mp\bots\_bot_utility::is_bot() )
+			if ( player is_bot() )
 			{
 				continue;
 			}
@@ -125,7 +123,7 @@ bot_get_rank()
 				continue;
 			}
 			
-			if ( player maps\mp\bots\_bot_utility::is_bot() )
+			if ( player is_bot() )
 			{
 				bot_ranks[ bot_ranks.size ] = player_rank;
 			}
@@ -137,10 +135,10 @@ bot_get_rank()
 		
 		if ( !human_ranks.size )
 		{
-			human_ranks[ human_ranks.size ] = maps\mp\bots\_bot_utility::Round( maps\mp\bots\_bot_utility::random_normal_distribution( 45, 20, 0, level.maxrank ) );
+			human_ranks[ human_ranks.size ] = Round( maps\mp\bots\_bot_utility::bw_random_normal_distribution( 45, 20, 0, level.maxrank ) );
 		}
 		
-		human_avg = maps\mp\bots\_bot_utility::array_average( human_ranks );
+		human_avg = array_average( human_ranks );
 		
 		while ( bot_ranks.size + human_ranks.size < 5 )
 		{
@@ -151,18 +149,18 @@ bot_get_rank()
 		
 		ranks = maps\mp\bots\_bot_utility::bw_array_combine( human_ranks, bot_ranks );
 		
-		avg = maps\mp\bots\_bot_utility::array_average( ranks );
-		s = maps\mp\bots\_bot_utility::array_std_deviation( ranks, avg );
+		avg = array_average( ranks );
+		s = array_std_deviation( ranks, avg );
 		
-		rank = maps\mp\bots\_bot_utility::Round( maps\mp\bots\_bot_utility::random_normal_distribution( avg, s, 0, level.maxrank ) );
+		rank = Round( maps\mp\bots\_bot_utility::bw_random_normal_distribution( avg, s, 0, level.maxrank ) );
 	}
 	else if ( rank_dvar == 0 )
 	{
-		rank = maps\mp\bots\_bot_utility::Round( maps\mp\bots\_bot_utility::random_normal_distribution( 45, 20, 0, level.maxrank ) );
+		rank = Round( maps\mp\bots\_bot_utility::bw_random_normal_distribution( 45, 20, 0, level.maxrank ) );
 	}
 	else
 	{
-		rank = maps\mp\bots\_bot_utility::Round( maps\mp\bots\_bot_utility::random_normal_distribution( rank_dvar, 5, 0, level.maxrank ) );
+		rank = Round( maps\mp\bots\_bot_utility::bw_random_normal_distribution( rank_dvar, 5, 0, level.maxrank ) );
 	}
 	
 	return maps\mp\gametypes\_rank::getrankinfominxp( rank );
@@ -1035,7 +1033,7 @@ setClasses()
 {
 	n = 5;
 	
-	if ( !self maps\mp\bots\_bot_utility::is_bot() )
+	if ( !self is_bot() )
 	{
 		n = 15;
 	}
@@ -1261,7 +1259,7 @@ onDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoin
 		self bot_cry_for_help( eAttacker );
 	}
 	
-	self maps\mp\bots\_bot_utility::setAttacker( eAttacker );
+	self setAttacker( eAttacker );
 }
 
 /*
@@ -1287,7 +1285,7 @@ bot_cry_for_help( attacker )
 	{
 		player = level.players[ i ];
 		
-		if ( !player maps\mp\bots\_bot_utility::is_bot() )
+		if ( !player is_bot() )
 		{
 			continue;
 		}
@@ -1322,7 +1320,7 @@ bot_cry_for_help( attacker )
 		
 		if ( randomint( 100 ) < 50 )
 		{
-			self maps\mp\bots\_bot_utility::setAttacker( attacker );
+			self setAttacker( attacker );
 			
 			if ( randomint( 100 ) > 70 )
 			{
@@ -1356,7 +1354,7 @@ doKillcamStuff()
 	self endon( "disconnect" );
 	self endon( "killcam_ended" );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killcam", "start" );
+	self BotNotifyBotEvent( "killcam", "start" );
 	
 	wait 0.5 + randomint( 3 );
 	
@@ -1364,7 +1362,7 @@ doKillcamStuff()
 	
 	self notify( "abort_killcam" );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killcam", "stop" );
+	self BotNotifyBotEvent( "killcam", "stop" );
 }
 
 /*
@@ -1789,7 +1787,7 @@ set_diff()
 	switch ( rankVar )
 	{
 		case 0:
-			self.pers[ "bots" ][ "skill" ][ "base" ] = maps\mp\bots\_bot_utility::Round( maps\mp\bots\_bot_utility::random_normal_distribution( 3.5, 1.75, 1, 7 ) );
+			self.pers[ "bots" ][ "skill" ][ "base" ] = Round( maps\mp\bots\_bot_utility::bw_random_normal_distribution( 3.5, 1.75, 1, 7 ) );
 			break;
 			
 		case 8:
@@ -1848,7 +1846,7 @@ onDeath()
 		self waittill( "death" );
 		
 		self.wantsafespawn = true;
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 }
 
@@ -1888,7 +1886,7 @@ onGiveLoadout()
 			setPrimarySpawnWeapon = true;
 		}
 		
-		self maps\mp\bots\_bot_utility::botGiveLoadout( team, class, allowCopycat, setPrimarySpawnWeapon );
+		self botGiveLoadout( team, class, allowCopycat, setPrimarySpawnWeapon );
 	}
 }
 
@@ -2256,7 +2254,7 @@ fire_current_weapon()
 	
 	for ( ;; )
 	{
-		self thread maps\mp\bots\_bot_utility::BotPressAttack( 0.05 );
+		self thread BotPressAttack( 0.05 );
 		wait 0.1;
 	}
 }
@@ -2301,13 +2299,13 @@ botThrowGrenade( nade, time )
 		return false;
 	}
 	
-	if ( maps\mp\bots\_bot_utility::isSecondaryGrenade( nade ) )
+	if ( isSecondaryGrenade( nade ) )
 	{
-		self thread maps\mp\bots\_bot_utility::BotPressSmoke( time );
+		self thread BotPressSmoke( time );
 	}
 	else
 	{
-		self thread maps\mp\bots\_bot_utility::BotPressFrag( time );
+		self thread BotPressFrag( time );
 	}
 	
 	ret = self maps\mp\bots\_bot_utility::bw_waittill_any_timeout( 5, "grenade_fire" );
@@ -2391,7 +2389,7 @@ stop_go_target_on_death( tar )
 	
 	tar maps\mp\bots\_bot_utility::bw_waittill_either( "death", "disconnect" );
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 }
 
 /*
@@ -2406,17 +2404,17 @@ follow_target()
 	{
 		wait 1;
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( self HasScriptGoal() || self.bot_lock_goal )
 		{
 			continue;
 		}
 		
-		if ( !self maps\mp\bots\_bot_utility::hasThreat() )
+		if ( !self hasThreat() )
 		{
 			continue;
 		}
 		
-		threat = self maps\mp\bots\_bot_utility::getThreat();
+		threat = self getThreat();
 		
 		if ( !isplayer( threat ) )
 		{
@@ -2428,17 +2426,17 @@ follow_target()
 			continue;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "follow_threat", "start", threat );
+		self BotNotifyBotEvent( "follow_threat", "start", threat );
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( threat.origin, 64 );
+		self SetScriptGoal( threat.origin, 64 );
 		self thread stop_go_target_on_death( threat );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "follow_threat", "stop", threat );
+		self BotNotifyBotEvent( "follow_threat", "stop", threat );
 	}
 }
 
@@ -2447,24 +2445,24 @@ follow_target()
 */
 bot_think_camp_loop()
 {
-	campSpot = maps\mp\bots\_bot_utility::getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self maps\mp\bots\_bot_utility::waypointsNear( maps\mp\bots\_bot_utility::getWaypointsOfType( "camp" ), 1024 ) ) );
+	campSpot = getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self waypointsNear( getWaypointsOfType( "camp" ), 1024 ) ) );
 	
 	if ( !isdefined( campSpot ) )
 	{
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( campSpot.origin, 16 );
+	self SetScriptGoal( campSpot.origin, 16 );
 	
 	time = randomintrange( 30, 90 );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "camp", "go", campSpot, time );
+	self BotNotifyBotEvent( "camp", "go", campSpot, time );
 	
 	ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" );
 	
 	if ( ret != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	if ( ret != "goal" )
@@ -2472,12 +2470,12 @@ bot_think_camp_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "camp", "start", campSpot, time );
+	self BotNotifyBotEvent( "camp", "start", campSpot, time );
 	
 	self thread killCampAfterTime( time );
 	self CampAtSpot( campSpot.origin, campSpot.origin + anglestoforward( campSpot.angles ) * 2048 );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "camp", "stop", campSpot, time );
+	self BotNotifyBotEvent( "camp", "stop", campSpot, time );
 }
 
 /*
@@ -2492,7 +2490,7 @@ bot_think_camp()
 	{
 		wait randomintrange( 4, 7 );
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal || self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+		if ( self HasScriptGoal() || self.bot_lock_goal || self HasScriptAimPos() )
 		{
 			continue;
 		}
@@ -2526,8 +2524,8 @@ killCampAfterTime( time )
 	
 	wait 0.05;
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptGoal();
+	self ClearScriptAimPos();
 	
 	self notify( "kill_camp_bot" );
 }
@@ -2551,8 +2549,8 @@ killCampAfterEntGone( ent )
 		}
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptGoal();
+	self ClearScriptAimPos();
 	
 	self notify( "kill_camp_bot" );
 }
@@ -2564,15 +2562,15 @@ CampAtSpot( origin, anglePos )
 {
 	self endon( "kill_camp_bot" );
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+	self SetScriptGoal( origin, 64 );
 	
 	if ( isdefined( anglePos ) )
 	{
-		self maps\mp\bots\_bot_utility::SetScriptAimPos( anglePos );
+		self SetScriptAimPos( anglePos );
 	}
 	
 	self waittill( "new_goal" );
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptAimPos();
 	
 	self notify( "kill_camp_bot" );
 }
@@ -2633,12 +2631,12 @@ bot_think_follow_loop()
 	
 	time = randomintrange( 10, 20 );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "follow", "start", toFollow, time );
+	self BotNotifyBotEvent( "follow", "start", toFollow, time );
 	
 	self thread killFollowAfterTime( time );
 	self followPlayer( toFollow );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "follow", "stop", toFollow, time );
+	self BotNotifyBotEvent( "follow", "stop", toFollow, time );
 }
 
 /*
@@ -2653,7 +2651,7 @@ bot_think_follow()
 	{
 		wait randomintrange( 3, 5 );
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal || self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+		if ( self HasScriptGoal() || self.bot_lock_goal || self HasScriptAimPos() )
 		{
 			continue;
 		}
@@ -2691,7 +2689,7 @@ watchForFollowNewGoal()
 		}
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptAimPos();
 	self notify( "kill_follow_bot" );
 }
 
@@ -2706,8 +2704,8 @@ killFollowAfterTime( time )
 	
 	wait time;
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptGoal();
+	self ClearScriptAimPos();
 	self notify( "kill_follow_bot" );
 }
 
@@ -2729,8 +2727,8 @@ followPlayer( who )
 			break;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptAimPos( who.origin + ( 0, 0, 42 ) );
-		myGoal = self maps\mp\bots\_bot_utility::GetScriptGoal();
+		self SetScriptAimPos( who.origin + ( 0, 0, 42 ) );
+		myGoal = self GetScriptGoal();
 		
 		if ( isdefined( myGoal ) && distancesquared( myGoal, who.origin ) < 64 * 64 )
 		{
@@ -2738,15 +2736,15 @@ followPlayer( who )
 		}
 		
 		self.bot_was_follow_script_update = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( who.origin, 32 );
+		self SetScriptGoal( who.origin, 32 );
 		waittillframeend;
 		self.bot_was_follow_script_update = undefined;
 		
 		self maps\mp\bots\_bot_utility::bw_waittill_either( "goal", "bad_path" );
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptGoal();
+	self ClearScriptAimPos();
 	
 	self notify( "kill_follow_bot" );
 }
@@ -2777,24 +2775,24 @@ bot_use_tube_think_loop( data )
 		}
 	}
 	
-	tube = self maps\mp\bots\_bot_utility::getValidTube();
+	tube = self getValidTube();
 	
 	if ( !isdefined( tube ) )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::hasThreat() || self maps\mp\bots\_bot_utility::HasBotJavelinLocation() || self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+	if ( self hasThreat() || self HasBotJavelinLocation() || self HasScriptAimPos() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::IsBotFragging() || self maps\mp\bots\_bot_utility::IsBotSmoking() )
+	if ( self IsBotFragging() || self IsBotSmoking() )
 	{
 		return;
 	}
@@ -2816,13 +2814,13 @@ bot_use_tube_think_loop( data )
 	
 	loc = undefined;
 	
-	if ( !self maps\mp\bots\_bot_utility::nearAnyOfWaypoints( 128, maps\mp\bots\_bot_utility::getWaypointsOfType( "tube" ) ) )
+	if ( !self nearAnyOfWaypoints( 128, getWaypointsOfType( "tube" ) ) )
 	{
-		tubeWp = maps\mp\bots\_bot_utility::getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self maps\mp\bots\_bot_utility::waypointsNear( maps\mp\bots\_bot_utility::getWaypointsOfType( "tube" ), 1024 ) ) );
+		tubeWp = getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self waypointsNear( getWaypointsOfType( "tube" ), 1024 ) ) );
 		
 		myEye = self geteye();
 		
-		if ( !isdefined( tubeWp ) || self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( !isdefined( tubeWp ) || self HasScriptGoal() || self.bot_lock_goal )
 		{
 			traceForward = bullettrace( myEye, myEye + anglestoforward( self getplayerangles() ) * 900 * 5, false, self );
 			
@@ -2848,15 +2846,15 @@ bot_use_tube_think_loop( data )
 		}
 		else
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "tube", "go", tubeWp, tube );
+			self BotNotifyBotEvent( "tube", "go", tubeWp, tube );
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( tubeWp.origin, 16 );
+			self SetScriptGoal( tubeWp.origin, 16 );
 			
 			ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" );
 			
 			if ( ret != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			if ( ret != "goal" )
@@ -2870,7 +2868,7 @@ bot_use_tube_think_loop( data )
 	}
 	else
 	{
-		tubeWp = maps\mp\bots\_bot_utility::getWaypointForIndex( self maps\mp\bots\_bot_utility::getNearestWaypointOfWaypoints( maps\mp\bots\_bot_utility::getWaypointsOfType( "tube" ) ) );
+		tubeWp = getWaypointForIndex( self getNearestWaypointOfWaypoints( getWaypointsOfType( "tube" ) ) );
 		loc = tubeWp.origin + anglestoforward( tubeWp.angles ) * 2048;
 	}
 	
@@ -2879,10 +2877,10 @@ bot_use_tube_think_loop( data )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "tube", "start", loc, tube );
+	self BotNotifyBotEvent( "tube", "start", loc, tube );
 	
-	self maps\mp\bots\_bot_utility::SetScriptAimPos( loc );
-	self maps\mp\bots\_bot_utility::BotStopMoving( true );
+	self SetScriptAimPos( loc );
+	self BotStopMoving( true );
 	wait 1;
 	
 	if ( self changeToWeapon( tube ) )
@@ -2892,8 +2890,8 @@ bot_use_tube_think_loop( data )
 		self notify( "stop_firing_weapon" );
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
-	self maps\mp\bots\_bot_utility::BotStopMoving( false );
+	self ClearScriptAimPos();
+	self BotStopMoving( false );
 }
 
 /*
@@ -2982,17 +2980,17 @@ bot_use_equipment_think_loop( data )
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::hasThreat() || self maps\mp\bots\_bot_utility::HasBotJavelinLocation() || self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+	if ( self hasThreat() || self HasBotJavelinLocation() || self HasScriptAimPos() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::IsBotFragging() || self maps\mp\bots\_bot_utility::IsBotSmoking() )
+	if ( self IsBotFragging() || self IsBotSmoking() )
 	{
 		return;
 	}
@@ -3014,11 +3012,11 @@ bot_use_equipment_think_loop( data )
 	
 	loc = undefined;
 	
-	if ( !self maps\mp\bots\_bot_utility::nearAnyOfWaypoints( 128, maps\mp\bots\_bot_utility::getWaypointsOfType( "claymore" ) ) )
+	if ( !self nearAnyOfWaypoints( 128, getWaypointsOfType( "claymore" ) ) )
 	{
-		clayWp = maps\mp\bots\_bot_utility::getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self maps\mp\bots\_bot_utility::waypointsNear( maps\mp\bots\_bot_utility::getWaypointsOfType( "claymore" ), 1024 ) ) );
+		clayWp = getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self waypointsNear( getWaypointsOfType( "claymore" ), 1024 ) ) );
 		
-		if ( !isdefined( clayWp ) || self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( !isdefined( clayWp ) || self HasScriptGoal() || self.bot_lock_goal )
 		{
 			myEye = self geteye();
 			loc = myEye + anglestoforward( self getplayerangles() ) * 256;
@@ -3030,15 +3028,15 @@ bot_use_equipment_think_loop( data )
 		}
 		else
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "equ", "go", clayWp, nade );
+			self BotNotifyBotEvent( "equ", "go", clayWp, nade );
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( clayWp.origin, 16 );
+			self SetScriptGoal( clayWp.origin, 16 );
 			
 			ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" );
 			
 			if ( ret != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			if ( ret != "goal" )
@@ -3052,7 +3050,7 @@ bot_use_equipment_think_loop( data )
 	}
 	else
 	{
-		clayWp = maps\mp\bots\_bot_utility::getWaypointForIndex( self maps\mp\bots\_bot_utility::getNearestWaypointOfWaypoints( maps\mp\bots\_bot_utility::getWaypointsOfType( "claymore" ) ) );
+		clayWp = getWaypointForIndex( self getNearestWaypointOfWaypoints( getWaypointsOfType( "claymore" ) ) );
 		loc = clayWp.origin + anglestoforward( clayWp.angles ) * 2048;
 	}
 	
@@ -3061,16 +3059,16 @@ bot_use_equipment_think_loop( data )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "equ", "start", loc, nade );
+	self BotNotifyBotEvent( "equ", "start", loc, nade );
 	
-	self maps\mp\bots\_bot_utility::SetScriptAimPos( loc );
-	self maps\mp\bots\_bot_utility::BotStopMoving( true );
+	self SetScriptAimPos( loc );
+	self BotStopMoving( true );
 	wait 1;
 	
 	self botThrowGrenade( nade, 0.05 );
 	
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
-	self maps\mp\bots\_bot_utility::BotStopMoving( false );
+	self ClearScriptAimPos();
+	self BotStopMoving( false );
 }
 
 /*
@@ -3124,17 +3122,17 @@ bot_use_grenade_think_loop( data )
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::hasThreat() || self maps\mp\bots\_bot_utility::HasBotJavelinLocation() || self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+	if ( self hasThreat() || self HasBotJavelinLocation() || self HasScriptAimPos() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::IsBotFragging() || self maps\mp\bots\_bot_utility::IsBotSmoking() )
+	if ( self IsBotFragging() || self IsBotSmoking() )
 	{
 		return;
 	}
@@ -3156,13 +3154,13 @@ bot_use_grenade_think_loop( data )
 	
 	loc = undefined;
 	
-	if ( !self maps\mp\bots\_bot_utility::nearAnyOfWaypoints( 128, maps\mp\bots\_bot_utility::getWaypointsOfType( "grenade" ) ) )
+	if ( !self nearAnyOfWaypoints( 128, getWaypointsOfType( "grenade" ) ) )
 	{
-		nadeWp = maps\mp\bots\_bot_utility::getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self maps\mp\bots\_bot_utility::waypointsNear( maps\mp\bots\_bot_utility::getWaypointsOfType( "grenade" ), 1024 ) ) );
+		nadeWp = getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self waypointsNear( getWaypointsOfType( "grenade" ), 1024 ) ) );
 		
 		myEye = self geteye();
 		
-		if ( !isdefined( nadeWp ) || self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( !isdefined( nadeWp ) || self HasScriptGoal() || self.bot_lock_goal )
 		{
 			traceForward = bullettrace( myEye, myEye + anglestoforward( self getplayerangles() ) * 900, false, self );
 			
@@ -3188,15 +3186,15 @@ bot_use_grenade_think_loop( data )
 		}
 		else
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "nade", "go", nadeWp, nade );
+			self BotNotifyBotEvent( "nade", "go", nadeWp, nade );
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( nadeWp.origin, 16 );
+			self SetScriptGoal( nadeWp.origin, 16 );
 			
 			ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" );
 			
 			if ( ret != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			if ( ret != "goal" )
@@ -3210,7 +3208,7 @@ bot_use_grenade_think_loop( data )
 	}
 	else
 	{
-		nadeWp = maps\mp\bots\_bot_utility::getWaypointForIndex( self maps\mp\bots\_bot_utility::getNearestWaypointOfWaypoints( maps\mp\bots\_bot_utility::getWaypointsOfType( "grenade" ) ) );
+		nadeWp = getWaypointForIndex( self getNearestWaypointOfWaypoints( getWaypointsOfType( "grenade" ) ) );
 		loc = nadeWp.origin + anglestoforward( nadeWp.angles ) * 2048;
 	}
 	
@@ -3219,10 +3217,10 @@ bot_use_grenade_think_loop( data )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "nade", "start", loc, nade );
+	self BotNotifyBotEvent( "nade", "start", loc, nade );
 	
-	self maps\mp\bots\_bot_utility::SetScriptAimPos( loc );
-	self maps\mp\bots\_bot_utility::BotStopMoving( true );
+	self SetScriptAimPos( loc );
+	self BotStopMoving( true );
 	wait 1;
 	
 	time = 0.5;
@@ -3234,8 +3232,8 @@ bot_use_grenade_think_loop( data )
 	
 	self botThrowGrenade( nade, time );
 	
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
-	self maps\mp\bots\_bot_utility::BotStopMoving( false );
+	self ClearScriptAimPos();
+	self BotStopMoving( false );
 }
 
 /*
@@ -3261,7 +3259,7 @@ bot_use_grenade_think()
 */
 bot_watch_think_mw2_loop()
 {
-	tube = self maps\mp\bots\_bot_utility::getValidTube();
+	tube = self getValidTube();
 	
 	if ( !isdefined( tube ) )
 	{
@@ -3309,7 +3307,7 @@ bot_watch_think_mw2()
 	{
 		wait randomintrange( 1, 4 );
 		
-		if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+		if ( self BotIsFrozen() )
 		{
 			continue;
 		}
@@ -3329,7 +3327,7 @@ bot_watch_think_mw2()
 			continue;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::hasThreat() )
+		if ( self hasThreat() )
 		{
 			continue;
 		}
@@ -3343,7 +3341,7 @@ bot_watch_think_mw2()
 */
 bot_watch_riot_weapons_loop()
 {
-	threat = self maps\mp\bots\_bot_utility::getThreat();
+	threat = self getThreat();
 	dist = distancesquared( threat.origin, self.origin );
 	curWeap = self getcurrentweapon();
 	
@@ -3424,7 +3422,7 @@ bot_watch_riot_weapons()
 	{
 		wait randomintrange( 2, 4 );
 		
-		if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+		if ( self BotIsFrozen() )
 		{
 			continue;
 		}
@@ -3444,7 +3442,7 @@ bot_watch_riot_weapons()
 			continue;
 		}
 		
-		if ( !self maps\mp\bots\_bot_utility::hasThreat() )
+		if ( !self hasThreat() )
 		{
 			continue;
 		}
@@ -3489,12 +3487,12 @@ bot_jav_loc_think_loop( data )
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::hasThreat() || self maps\mp\bots\_bot_utility::HasBotJavelinLocation() || self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+	if ( self hasThreat() || self HasBotJavelinLocation() || self HasScriptAimPos() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
@@ -3521,11 +3519,11 @@ bot_jav_loc_think_loop( data )
 	
 	loc = undefined;
 	
-	if ( !self maps\mp\bots\_bot_utility::nearAnyOfWaypoints( 128, maps\mp\bots\_bot_utility::getWaypointsOfType( "javelin" ) ) )
+	if ( !self nearAnyOfWaypoints( 128, getWaypointsOfType( "javelin" ) ) )
 	{
-		javWp = maps\mp\bots\_bot_utility::getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self maps\mp\bots\_bot_utility::waypointsNear( maps\mp\bots\_bot_utility::getWaypointsOfType( "javelin" ), 1024 ) ) );
+		javWp = getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self waypointsNear( getWaypointsOfType( "javelin" ), 1024 ) ) );
 		
-		if ( !isdefined( javWp ) || self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( !isdefined( javWp ) || self HasScriptGoal() || self.bot_lock_goal )
 		{
 			traceForward = self maps\mp\_javelin::eyetraceforward();
 			
@@ -3553,15 +3551,15 @@ bot_jav_loc_think_loop( data )
 		}
 		else
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "jav", "go", javWp );
+			self BotNotifyBotEvent( "jav", "go", javWp );
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( javWp.origin, 16 );
+			self SetScriptGoal( javWp.origin, 16 );
 			
 			ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" );
 			
 			if ( ret != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			if ( ret != "goal" )
@@ -3575,7 +3573,7 @@ bot_jav_loc_think_loop( data )
 	}
 	else
 	{
-		javWp = maps\mp\bots\_bot_utility::getWaypointForIndex( self maps\mp\bots\_bot_utility::getNearestWaypointOfWaypoints( maps\mp\bots\_bot_utility::getWaypointsOfType( "javelin" ) ) );
+		javWp = getWaypointForIndex( self getNearestWaypointOfWaypoints( getWaypointsOfType( "javelin" ) ) );
 		loc = javWp.jav_point;
 	}
 	
@@ -3584,16 +3582,16 @@ bot_jav_loc_think_loop( data )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "jav", "start", loc );
+	self BotNotifyBotEvent( "jav", "start", loc );
 	
-	self maps\mp\bots\_bot_utility::SetBotJavelinLocation( loc );
+	self SetBotJavelinLocation( loc );
 	
 	if ( self changeToWeapon( "javelin_mp" ) )
 	{
 		self maps\mp\bots\_bot_utility::bw_waittill_any_timeout( 10, "missile_fire", "weapon_change" );
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearBotJavelinLocation();
+	self ClearBotJavelinLocation();
 }
 
 /*
@@ -3657,7 +3655,7 @@ bot_equipment_kill_think_loop()
 			continue;
 		}
 		
-		if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+		if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 		{
 			continue;
 		}
@@ -3728,7 +3726,7 @@ bot_equipment_kill_think_loop()
 						continue;
 					}
 					
-					if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+					if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 					{
 						continue;
 					}
@@ -3776,7 +3774,7 @@ bot_equipment_kill_think_loop()
 						continue;
 					}
 					
-					if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+					if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 					{
 						continue;
 					}
@@ -3824,7 +3822,7 @@ bot_equipment_kill_think_loop()
 						continue;
 					}
 					
-					if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+					if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 					{
 						continue;
 					}
@@ -3876,7 +3874,7 @@ bot_equipment_kill_think_loop()
 				continue;
 			}
 			
-			if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+			if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 			{
 				continue;
 			}
@@ -3921,7 +3919,7 @@ bot_equipment_kill_think_loop()
 				continue;
 			}
 			
-			if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+			if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 			{
 				continue;
 			}
@@ -3964,7 +3962,7 @@ bot_equipment_kill_think_loop()
 				continue;
 			}
 			
-			if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+			if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 			{
 				continue;
 			}
@@ -4007,7 +4005,7 @@ bot_equipment_kill_think_loop()
 				continue;
 			}
 			
-			if ( maps\mp\bots\_bot_utility::getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
+			if ( getConeDot( item.origin, self.origin, myAngles ) < 0.6 )
 			{
 				continue;
 			}
@@ -4026,11 +4024,11 @@ bot_equipment_kill_think_loop()
 	}
 	
 	// must be ti
-	if ( isdefined( target.enemytrigger ) && !self maps\mp\bots\_bot_utility::HasScriptGoal() && !self.bot_lock_goal )
+	if ( isdefined( target.enemytrigger ) && !self HasScriptGoal() && !self.bot_lock_goal )
 	{
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_equ", "go_ti", target );
+		self BotNotifyBotEvent( "attack_equ", "go_ti", target );
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( target.origin, 64 );
+		self SetScriptGoal( target.origin, 64 );
 		self thread bot_inc_bots( target, true );
 		self thread bots_watch_touch_obj( target );
 		
@@ -4038,7 +4036,7 @@ bot_equipment_kill_think_loop()
 		
 		if ( path != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		if ( path != "goal" || !isdefined( target ) )
@@ -4048,7 +4046,7 @@ bot_equipment_kill_think_loop()
 		
 		if ( randomint( 100 ) < self.bot_pers.behavior.camp * 8 )
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_equ", "camp_ti", target );
+			self BotNotifyBotEvent( "attack_equ", "camp_ti", target );
 			
 			self thread killCampAfterTime( randomintrange( 10, 20 ) );
 			self thread killCampAfterEntGone( target );
@@ -4057,20 +4055,20 @@ bot_equipment_kill_think_loop()
 		
 		if ( isdefined( target ) )
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_equ", "trigger_ti", target );
-			self thread maps\mp\bots\_bot_utility::BotPressUse();
+			self BotNotifyBotEvent( "attack_equ", "trigger_ti", target );
+			self thread BotPressUse();
 		}
 		
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_equ", "start", target );
+	self BotNotifyBotEvent( "attack_equ", "start", target );
 	
-	self maps\mp\bots\_bot_utility::SetScriptEnemy( target );
+	self SetScriptEnemy( target );
 	self bot_equipment_attack( target );
-	self maps\mp\bots\_bot_utility::ClearScriptEnemy();
+	self ClearScriptEnemy();
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_equ", "stop", target );
+	self BotNotifyBotEvent( "attack_equ", "stop", target );
 }
 
 /*
@@ -4086,7 +4084,7 @@ bot_equipment_kill_think()
 	{
 		wait( randomintrange( 1, 3 ) );
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptEnemy() )
+		if ( self HasScriptEnemy() )
 		{
 			continue;
 		}
@@ -4224,7 +4222,7 @@ bot_listen_to_steps_loop()
 				continue;
 			}
 			
-			if ( maps\mp\bots\_bot_utility::getConeDot( player.origin, self.origin, self getplayerangles() ) < 0.6 )
+			if ( getConeDot( player.origin, self.origin, self getplayerangles() ) < 0.6 )
 			{
 				continue;
 			}
@@ -4247,27 +4245,27 @@ bot_listen_to_steps_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "heard_target", "start", heard );
+	self BotNotifyBotEvent( "heard_target", "start", heard );
 	
 	if ( bullettracepassed( self geteye(), heard gettagorigin( "j_spineupper" ), false, heard ) )
 	{
-		self maps\mp\bots\_bot_utility::setAttacker( heard );
+		self setAttacker( heard );
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+	if ( self HasScriptGoal() || self.bot_lock_goal )
 	{
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( heard.origin, 64 );
+	self SetScriptGoal( heard.origin, 64 );
 	
 	if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "heard_target", "stop", heard );
+	self BotNotifyBotEvent( "heard_target", "stop", heard );
 }
 
 /*
@@ -4359,26 +4357,26 @@ bot_uav_think_loop()
 		
 		if ( ( !issubstr( player getcurrentweapon(), "_silencer" ) && player.bots_firing ) || ( hasRadar && !player _hasperk( "specialty_coldblooded" ) ) || player maps\mp\perks\_perkfunctions::ispainted() || player.bot_isinradar || player isjuggernaut() || isdefined( player.uavremotemarkedby ) )
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "uav_target", "start", player );
+			self BotNotifyBotEvent( "uav_target", "start", player );
 			
 			distSq = self.bot_pers.skill.help_dist * self.bot_pers.skill.help_dist;
 			
 			if ( distFromPlayer < distSq && bullettracepassed( self geteye(), player gettagorigin( "j_spineupper" ), false, player ) )
 			{
-				self maps\mp\bots\_bot_utility::setAttacker( player );
+				self setAttacker( player );
 			}
 			
-			if ( !self maps\mp\bots\_bot_utility::HasScriptGoal() && !self.bot_lock_goal )
+			if ( !self HasScriptGoal() && !self.bot_lock_goal )
 			{
-				self maps\mp\bots\_bot_utility::SetScriptGoal( player.origin, 128 );
+				self SetScriptGoal( player.origin, 128 );
 				self thread stop_go_target_on_death( player );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "uav_target", "stop", player );
+				self BotNotifyBotEvent( "uav_target", "stop", player );
 			}
 			
 			break;
@@ -4424,7 +4422,7 @@ bot_revenge_think()
 	{
 		if ( bullettracepassed( self geteye(), self.lastkiller gettagorigin( "j_spineupper" ), false, self.lastkiller ) )
 		{
-			self maps\mp\bots\_bot_utility::setAttacker( self.lastkiller );
+			self setAttacker( self.lastkiller );
 		}
 	}
 	
@@ -4439,7 +4437,7 @@ bot_revenge_think()
 	{
 		wait( randomintrange( 1, 5 ) );
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( self HasScriptGoal() || self.bot_lock_goal )
 		{
 			return;
 		}
@@ -4449,16 +4447,16 @@ bot_revenge_think()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "revenge", "start", loc, self.lastkiller );
+		self BotNotifyBotEvent( "revenge", "start", loc, self.lastkiller );
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( loc, 64 );
+		self SetScriptGoal( loc, 64 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "revenge", "stop", loc, self.lastkiller );
+		self BotNotifyBotEvent( "revenge", "stop", loc, self.lastkiller );
 	}
 }
 
@@ -4546,7 +4544,7 @@ bot_turret_think_loop()
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::HasScriptEnemy() || self isusingremote() )
+	if ( self HasScriptEnemy() || self isusingremote() )
 	{
 		return;
 	}
@@ -4613,7 +4611,7 @@ bot_turret_think_loop()
 		facing = false;
 	}
 	
-	if ( turret maps\mp\bots\_bot_utility::isStunned() )
+	if ( turret isStunned() )
 	{
 		facing = false;
 	}
@@ -4643,18 +4641,18 @@ bot_turret_think_loop()
 		return;
 	}
 	
-	if ( !facing && !self maps\mp\bots\_bot_utility::HasScriptGoal() && !self.bot_lock_goal )
+	if ( !facing && !self HasScriptGoal() && !self.bot_lock_goal )
 	{
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "turret_attack", "go", turret );
+		self BotNotifyBotEvent( "turret_attack", "go", turret );
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( turret.origin, 32 );
+		self SetScriptGoal( turret.origin, 32 );
 		self thread bot_inc_bots( turret, true );
 		self thread turret_death_monitor( turret );
 		self thread bots_watch_touch_obj( turret );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "bad_path", "goal", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 	}
 	
@@ -4663,13 +4661,13 @@ bot_turret_think_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "turret_attack", "start", turret );
+	self BotNotifyBotEvent( "turret_attack", "start", turret );
 	
-	self maps\mp\bots\_bot_utility::SetScriptEnemy( turret, ( 0, 0, 25 ) );
+	self SetScriptEnemy( turret, ( 0, 0, 25 ) );
 	self bot_turret_attack( turret );
-	self maps\mp\bots\_bot_utility::ClearScriptEnemy();
+	self ClearScriptEnemy();
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "turret_attack", "stop", turret );
+	self BotNotifyBotEvent( "turret_attack", "stop", turret );
 }
 
 /*
@@ -4710,12 +4708,12 @@ bot_box_think_loop( data )
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+	if ( self HasScriptGoal() || self.bot_lock_goal )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::hasThreat() )
+	if ( self hasThreat() )
 	{
 		return;
 	}
@@ -4725,7 +4723,7 @@ bot_box_think_loop( data )
 		return;
 	}
 	
-	if ( self isusingremote() || self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self isusingremote() || self BotIsFrozen() )
 	{
 		return;
 	}
@@ -4784,12 +4782,12 @@ bot_box_think_loop( data )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "box_cap", "go", box );
+	self BotNotifyBotEvent( "box_cap", "go", box );
 	
 	self.bot_lock_goal = true;
 	
 	radius = getdvarfloat( "player_useRadius" ) / 2;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( box.origin, radius );
+	self SetScriptGoal( box.origin, radius );
 	self thread bot_inc_bots( box, true );
 	self thread bots_watch_touch_obj( box );
 	
@@ -4799,7 +4797,7 @@ bot_box_think_loop( data )
 	
 	if ( path != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	if ( path != "goal" || !isdefined( box ) || distancesquared( self.origin, box.origin ) > radius * radius )
@@ -4807,18 +4805,18 @@ bot_box_think_loop( data )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "box_cap", "start", box );
+	self BotNotifyBotEvent( "box_cap", "start", box );
 	
-	self maps\mp\bots\_bot_utility::BotFreezeControls( true );
+	self BotFreezeControls( true );
 	self bot_wait_stop_move();
 	
 	waitTime = 2.75;
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::BotFreezeControls( false );
+	self BotFreezeControls( false );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "box_cap", "stop", box );
+	self BotNotifyBotEvent( "box_cap", "stop", box );
 }
 
 /*
@@ -4922,7 +4920,7 @@ bot_watch_stuck_on_crate()
 	{
 		wait 3;
 		
-		if ( self maps\mp\bots\_bot_utility::hasThreat() )
+		if ( self hasThreat() )
 		{
 			continue;
 		}
@@ -4958,7 +4956,7 @@ bot_crate_think_loop( data )
 			return;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( self HasScriptGoal() || self.bot_lock_goal )
 		{
 			return;
 		}
@@ -4968,7 +4966,7 @@ bot_crate_think_loop( data )
 			return;
 		}
 		
-		if ( self isusingremote() || self maps\mp\bots\_bot_utility::BotIsFrozen() )
+		if ( self isusingremote() || self BotIsFrozen() )
 		{
 			return;
 		}
@@ -5059,12 +5057,12 @@ bot_crate_think_loop( data )
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "crate_cap", "go", crate );
+		self BotNotifyBotEvent( "crate_cap", "go", crate );
 		
 		self.bot_lock_goal = true;
 		
 		radius = getdvarfloat( "player_useRadius" ) - 16;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( crate.origin, radius );
+		self SetScriptGoal( crate.origin, radius );
 		self thread bot_inc_bots( crate, true );
 		self thread bots_watch_touch_obj( crate );
 		
@@ -5074,25 +5072,25 @@ bot_crate_think_loop( data )
 		
 		if ( path != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		if ( path != "goal" || !isdefined( crate ) || distancesquared( self.origin, crate.origin ) > radius * radius )
 		{
 			if ( isdefined( crate ) && path == "bad_path" )
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "crate_cap", "unreachable", crate );
+				self BotNotifyBotEvent( "crate_cap", "unreachable", crate );
 			}
 			
 			return;
 		}
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "crate_cap", "start", crate );
+	self BotNotifyBotEvent( "crate_cap", "start", crate );
 	
 	self BotRandomStance();
 	
-	self maps\mp\bots\_bot_utility::BotFreezeControls( true );
+	self BotFreezeControls( true );
 	self bot_wait_stop_move();
 	
 	waitTime = 3.75;
@@ -5102,13 +5100,13 @@ bot_crate_think_loop( data )
 		waitTime = 1.25;
 	}
 	
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::BotFreezeControls( false );
+	self BotFreezeControls( false );
 	
 	// check if actually captured it?
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "crate_cap", "stop", crate );
+	self BotNotifyBotEvent( "crate_cap", "stop", crate );
 }
 
 /*
@@ -5137,7 +5135,7 @@ doReloadCancel_loop()
 	curWeap = self getcurrentweapon();
 	ret = self maps\mp\bots\_bot_utility::bwEitherReturn( "reload", "weapon_change" );
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
@@ -5250,7 +5248,7 @@ bot_weapon_think_loop( data )
 {
 	ret = self maps\mp\bots\_bot_utility::bw_waittill_any_timeout( randomintrange( 2, 4 ), "bot_force_check_switch" );
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
@@ -5271,14 +5269,14 @@ bot_weapon_think_loop( data )
 	}
 	
 	curWeap = self getcurrentweapon();
-	hasTarget = self maps\mp\bots\_bot_utility::hasThreat();
+	hasTarget = self hasThreat();
 	
 	if ( hasTarget )
 	{
-		threat = self maps\mp\bots\_bot_utility::getThreat();
+		threat = self getThreat();
 		rocketAmmo = self getRocketAmmo();
 		
-		if ( maps\mp\bots\_bot_utility::entIsVehicle( threat ) && isdefined( rocketAmmo ) )
+		if ( entIsVehicle( threat ) && isdefined( rocketAmmo ) )
 		{
 			if ( curWeap != rocketAmmo )
 			{
@@ -5289,7 +5287,7 @@ bot_weapon_think_loop( data )
 		}
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::HasBotJavelinLocation() && self getammocount( "javelin_mp" ) )
+	if ( self HasBotJavelinLocation() && self getammocount( "javelin_mp" ) )
 	{
 		if ( curWeap != "javelin_mp" )
 		{
@@ -5460,20 +5458,20 @@ bot_target_vehicle_loop()
 			return;
 		}
 		
-		if ( !isdefined( rocketAmmo ) && self maps\mp\bots\_bot_utility::BotGetRandom() < 90 )
+		if ( !isdefined( rocketAmmo ) && self BotGetRandom() < 90 )
 		{
 			return;
 		}
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_vehicle", "start", target, rocketAmmo );
+	self BotNotifyBotEvent( "attack_vehicle", "start", target, rocketAmmo );
 	
-	self maps\mp\bots\_bot_utility::SetScriptEnemy( target, ( 0, 0, 0 ) );
+	self SetScriptEnemy( target, ( 0, 0, 0 ) );
 	self bot_attack_vehicle( target );
-	self maps\mp\bots\_bot_utility::ClearScriptEnemy();
+	self ClearScriptEnemy();
 	self notify( "bot_force_check_switch" );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "attack_vehicle", "stop", target, rocketAmmo );
+	self BotNotifyBotEvent( "attack_vehicle", "stop", target, rocketAmmo );
 }
 
 /*
@@ -5493,7 +5491,7 @@ bot_target_vehicle()
 			continue;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptEnemy() )
+		if ( self HasScriptEnemy() )
 		{
 			continue;
 		}
@@ -5540,12 +5538,12 @@ bot_watch_use_remote_turret()
 	{
 		wait 5;
 		
-		if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+		if ( self BotIsFrozen() )
 		{
 			continue;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::hasThreat() || self maps\mp\bots\_bot_utility::HasBotJavelinLocation() )
+		if ( self hasThreat() || self HasBotJavelinLocation() )
 		{
 			continue;
 		}
@@ -5570,7 +5568,7 @@ bot_watch_use_remote_turret()
 			continue;
 		}
 		
-		self thread maps\mp\bots\_bot_utility::BotPressUse( 3.5 );
+		self thread BotPressUse( 3.5 );
 		wait 3.5;
 	}
 }
@@ -5649,12 +5647,12 @@ bot_killstreak_think_loop( data )
 		wait randomintrange( 1, 3 );
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::BotIsFrozen() )
+	if ( self BotIsFrozen() )
 	{
 		return;
 	}
 	
-	if ( self maps\mp\bots\_bot_utility::hasThreat() || self maps\mp\bots\_bot_utility::HasBotJavelinLocation() )
+	if ( self hasThreat() || self HasBotJavelinLocation() )
 	{
 		return;
 	}
@@ -5693,7 +5691,7 @@ bot_killstreak_think_loop( data )
 	
 	if ( issubstr( curWeap, "airdrop_" ) || issubstr( curWeap, "deployable_" ) )
 	{
-		self thread maps\mp\bots\_bot_utility::BotPressAttack( 0.05 );
+		self thread BotPressAttack( 0.05 );
 	}
 	
 	if ( iskillstreakweapon( curWeap ) )
@@ -5767,19 +5765,19 @@ bot_killstreak_think_loop( data )
 			return;
 		}
 		
-		if ( lifeId == self.deaths && !self maps\mp\bots\_bot_utility::HasScriptGoal() && !self.bot_lock_goal && maps\mp\killstreaks\_killstreaks::isridekillstreak( streakName ) && !self maps\mp\bots\_bot_utility::nearAnyOfWaypoints( 128, maps\mp\bots\_bot_utility::getWaypointsOfType( "camp" ) ) )
+		if ( lifeId == self.deaths && !self HasScriptGoal() && !self.bot_lock_goal && maps\mp\killstreaks\_killstreaks::isridekillstreak( streakName ) && !self nearAnyOfWaypoints( 128, getWaypointsOfType( "camp" ) ) )
 		{
-			campSpot = maps\mp\bots\_bot_utility::getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self maps\mp\bots\_bot_utility::waypointsNear( maps\mp\bots\_bot_utility::getWaypointsOfType( "camp" ), 1024 ) ) );
+			campSpot = getWaypointForIndex( maps\mp\bots\_bot_utility::bw_random( self waypointsNear( getWaypointsOfType( "camp" ), 1024 ) ) );
 			
 			if ( isdefined( campSpot ) )
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "camp", streakName, campSpot );
+				self BotNotifyBotEvent( "killstreak", "camp", streakName, campSpot );
 				
-				self maps\mp\bots\_bot_utility::SetScriptGoal( campSpot.origin, 16 );
+				self SetScriptGoal( campSpot.origin, 16 );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				data.dofastcontinue = self.killstreakindexweapon;
@@ -5789,7 +5787,7 @@ bot_killstreak_think_loop( data )
 		
 		if ( streakName == "sentry" || streakName == "sam_turret" || streakName == "remote_mg_turret" || streakName == "ims" || streakName == "remote_uav" || streakName == "remote_tank" )
 		{
-			if ( self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+			if ( self HasScriptAimPos() )
 			{
 				return;
 			}
@@ -5856,20 +5854,20 @@ bot_killstreak_think_loop( data )
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "call", streakName );
+			self BotNotifyBotEvent( "killstreak", "call", streakName );
 			
 			if ( doRandomStance )
 			{
 				self BotRandomStance();
 			}
 			
-			self maps\mp\bots\_bot_utility::BotStopMoving( true );
-			self maps\mp\bots\_bot_utility::SetScriptAimPos( forwardTrace[ "position" ] );
+			self BotStopMoving( true );
+			self SetScriptAimPos( forwardTrace[ "position" ] );
 			
 			if ( !self changeToWeapon( ksWeap ) )
 			{
-				self maps\mp\bots\_bot_utility::BotStopMoving( false );
-				self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+				self BotStopMoving( false );
+				self ClearScriptAimPos();
 				return;
 			}
 			
@@ -5879,8 +5877,8 @@ bot_killstreak_think_loop( data )
 			self notify( cancelNot );
 			wait 0.5;
 			
-			self maps\mp\bots\_bot_utility::BotStopMoving( false );
-			self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+			self BotStopMoving( false );
+			self ClearScriptAimPos();
 		}
 		else if ( streakName == "predator_missile" )
 		{
@@ -5891,14 +5889,14 @@ bot_killstreak_think_loop( data )
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "call", streakName, location );
+			self BotNotifyBotEvent( "killstreak", "call", streakName, location );
 			
 			self BotRandomStance();
-			self maps\mp\bots\_bot_utility::BotStopMoving( true );
+			self BotStopMoving( true );
 			self changeToWeapon( ksWeap );
 			
 			wait 3;
-			self maps\mp\bots\_bot_utility::BotStopMoving( false );
+			self BotStopMoving( false );
 		}
 		else if ( streakName == "ac130" || streakName == "remote_mortar" || streakName == "osprey_gunner" )
 		{
@@ -5942,10 +5940,10 @@ bot_killstreak_think_loop( data )
 				}
 			}
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "call", streakName, location, directionYaw );
+			self BotNotifyBotEvent( "killstreak", "call", streakName, location, directionYaw );
 			
 			self BotRandomStance();
-			self maps\mp\bots\_bot_utility::BotStopMoving( true );
+			self BotStopMoving( true );
 			
 			if ( self changeToWeapon( ksWeap ) )
 			{
@@ -5958,7 +5956,7 @@ bot_killstreak_think_loop( data )
 			}
 			
 			wait 2;
-			self maps\mp\bots\_bot_utility::BotStopMoving( false );
+			self BotStopMoving( false );
 		}
 		else if ( streakName == "deployable_vest" )
 		{
@@ -5972,15 +5970,15 @@ bot_killstreak_think_loop( data )
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "call", streakName );
+			self BotNotifyBotEvent( "killstreak", "call", streakName );
 			
-			self maps\mp\bots\_bot_utility::BotStopMoving( true );
-			self maps\mp\bots\_bot_utility::SetScriptAimPos( forwardTrace[ "position" ] );
+			self BotStopMoving( true );
+			self SetScriptAimPos( forwardTrace[ "position" ] );
 			
 			if ( !self changeToWeapon( ksWeap ) )
 			{
-				self maps\mp\bots\_bot_utility::BotStopMoving( false );
-				self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+				self BotStopMoving( false );
+				self ClearScriptAimPos();
 				return;
 			}
 			
@@ -5990,8 +5988,8 @@ bot_killstreak_think_loop( data )
 			
 			self notify( "stop_firing_weapon" );
 			
-			self maps\mp\bots\_bot_utility::BotStopMoving( false );
-			self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+			self BotStopMoving( false );
+			self ClearScriptAimPos();
 			
 			wait 2.5;
 			self notify( "bot_check_box_think" );
@@ -6001,7 +5999,7 @@ bot_killstreak_think_loop( data )
 	{
 		if ( streakName == "escort_airdrop" || streakName == "airdrop_juggernaut_recon" || streakName == "airdrop_trap" || streakName == "airdrop_juggernaut" || streakName == "airdrop_remote_tank" || streakName == "airdrop_sentry_minigun" || streakName == "airdrop_assault" )
 		{
-			if ( self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+			if ( self HasScriptAimPos() )
 			{
 				return;
 			}
@@ -6041,15 +6039,15 @@ bot_killstreak_think_loop( data )
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "call", streakName );
+			self BotNotifyBotEvent( "killstreak", "call", streakName );
 			
-			self maps\mp\bots\_bot_utility::BotStopMoving( true );
-			self maps\mp\bots\_bot_utility::SetScriptAimPos( forwardTrace[ "position" ] );
+			self BotStopMoving( true );
+			self SetScriptAimPos( forwardTrace[ "position" ] );
 			
 			if ( !self changeToWeapon( ksWeap ) )
 			{
-				self maps\mp\bots\_bot_utility::BotStopMoving( false );
-				self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+				self BotStopMoving( false );
+				self ClearScriptAimPos();
 				return;
 			}
 			
@@ -6061,18 +6059,18 @@ bot_killstreak_think_loop( data )
 			
 			if ( ret == "timeout" )
 			{
-				self maps\mp\bots\_bot_utility::BotStopMoving( false );
-				self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+				self BotStopMoving( false );
+				self ClearScriptAimPos();
 				return;
 			}
 			
-			if ( randomint( 100 ) < 80 && !self maps\mp\bots\_bot_utility::HasScriptGoal() && !self.bot_lock_goal )
+			if ( randomint( 100 ) < 80 && !self HasScriptGoal() && !self.bot_lock_goal )
 			{
 				self maps\mp\bots\_bot_utility::bw_waittill_any_timeout( 15, "crate_physics_done", "new_goal" );
 			}
 			
-			self maps\mp\bots\_bot_utility::BotStopMoving( false );
-			self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+			self BotStopMoving( false );
+			self ClearScriptAimPos();
 		}
 		else
 		{
@@ -6146,9 +6144,9 @@ bot_killstreak_think_loop( data )
 				case "triple_uav":
 				case "nuke":
 				case "emp":
-					self maps\mp\bots\_bot_utility::BotStopMoving( true );
+					self BotStopMoving( true );
 					
-					self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "killstreak", "call", streakName, location, directionYaw );
+					self BotNotifyBotEvent( "killstreak", "call", streakName, location, directionYaw );
 					
 					if ( self changeToWeapon( ksWeap ) )
 					{
@@ -6156,16 +6154,16 @@ bot_killstreak_think_loop( data )
 						
 						if ( isdefined( location ) )
 						{
-							self maps\mp\bots\_bot_utility::BotFreezeControls( true );
+							self BotFreezeControls( true );
 							
 							self notify( "confirm_location", location, directionYaw );
 							wait 1;
 							
-							self maps\mp\bots\_bot_utility::BotFreezeControls( false );
+							self BotFreezeControls( false );
 						}
 					}
 					
-					self maps\mp\bots\_bot_utility::BotStopMoving( false );
+					self BotStopMoving( false );
 					break;
 			}
 		}
@@ -6197,15 +6195,15 @@ BotRandomStance()
 {
 	if ( randomint( 100 ) < 80 )
 	{
-		self maps\mp\bots\_bot_utility::BotSetStance( "prone" );
+		self BotSetStance( "prone" );
 	}
 	else if ( randomint( 100 ) < 60 )
 	{
-		self maps\mp\bots\_bot_utility::BotSetStance( "crouch" );
+		self BotSetStance( "crouch" );
 	}
 	else
 	{
-		self maps\mp\bots\_bot_utility::BotSetStance( "stand" );
+		self BotSetStance( "stand" );
 	}
 }
 
@@ -6270,7 +6268,7 @@ BotLookAtRandomThing( obj_target )
 	self endon( "death" );
 	self endon( "disconnect" );
 	
-	if ( self maps\mp\bots\_bot_utility::HasScriptAimPos() )
+	if ( self HasScriptAimPos() )
 	{
 		return;
 	}
@@ -6323,9 +6321,9 @@ BotLookAtRandomThing( obj_target )
 		origin += self.origin + anglestoforward( ( 0, randomint( 360 ), 0 ) ) * 1024;
 	}
 	
-	self maps\mp\bots\_bot_utility::SetScriptAimPos( origin );
+	self SetScriptAimPos( origin );
 	wait 2;
-	self maps\mp\bots\_bot_utility::ClearScriptAimPos();
+	self ClearScriptAimPos();
 }
 
 /*
@@ -6356,7 +6354,7 @@ bot_do_random_action_for_objective( obj_target )
 	{
 		if ( self getstance() != "prone" && randomint( 100 ) < 15 )
 		{
-			self maps\mp\bots\_bot_utility::BotSetStance( "prone" );
+			self BotSetStance( "prone" );
 		}
 		else if ( randomint( 100 ) < 5 )
 		{
@@ -6411,18 +6409,18 @@ bot_dom_spawn_kill_think_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "start", "spawnkill", flag );
+	self BotNotifyBotEvent( "dom", "start", "spawnkill", flag );
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( flag.origin, 1024 );
+	self SetScriptGoal( flag.origin, 1024 );
 	
 	self thread bot_dom_watch_flags( myFlagCount, myTeam );
 	
 	if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "stop", "spawnkill", flag );
+	self BotNotifyBotEvent( "dom", "stop", "spawnkill", flag );
 }
 
 /*
@@ -6447,7 +6445,7 @@ bot_dom_spawn_kill_think()
 			continue;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( self HasScriptGoal() || self.bot_lock_goal )
 		{
 			continue;
 		}
@@ -6511,19 +6509,19 @@ bot_dom_def_think_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "start", "defend", flag );
+	self BotNotifyBotEvent( "dom", "start", "defend", flag );
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( flag.origin, 128 );
+	self SetScriptGoal( flag.origin, 128 );
 	
 	self thread bot_dom_watch_for_flashing( flag, myTeam );
 	self thread bots_watch_touch_obj( flag );
 	
 	if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "stop", "defend", flag );
+	self BotNotifyBotEvent( "dom", "stop", "defend", flag );
 }
 
 /*
@@ -6548,7 +6546,7 @@ bot_dom_def_think()
 			continue;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( self HasScriptGoal() || self.bot_lock_goal )
 		{
 			continue;
 		}
@@ -6661,10 +6659,10 @@ bot_dom_cap_think_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "go", "cap", flag );
+	self BotNotifyBotEvent( "dom", "go", "cap", flag );
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( flag.origin, 64 );
+	self SetScriptGoal( flag.origin, 64 );
 	
 	self thread bot_dom_go_cap_flag( flag, myTeam );
 	
@@ -6672,7 +6670,7 @@ bot_dom_cap_think_loop()
 	
 	if ( event != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	if ( event != "goal" )
@@ -6681,9 +6679,9 @@ bot_dom_cap_think_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "start", "cap", flag );
+	self BotNotifyBotEvent( "dom", "start", "cap", flag );
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	
 	while ( flag maps\mp\gametypes\dom::getflagteam() != myTeam && self istouching( flag ) )
 	{
@@ -6698,9 +6696,9 @@ bot_dom_cap_think_loop()
 		self thread bot_do_random_action_for_objective( flag );
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dom", "stop", "cap", flag );
+	self BotNotifyBotEvent( "dom", "stop", "cap", flag );
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	
 	self.bot_lock_goal = false;
 }
@@ -6794,7 +6792,7 @@ bot_hq_loop()
 	{
 		if ( gameobj.interactteam == "none" ) // wait for it to become active
 		{
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -6804,11 +6802,11 @@ bot_hq_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			return;
@@ -6816,17 +6814,17 @@ bot_hq_loop()
 		
 		// capture it
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "hq", "go", "cap" );
+		self BotNotifyBotEvent( "hq", "go", "cap" );
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+		self SetScriptGoal( origin, 64 );
 		self thread bot_hq_go_cap( gameobj, radio );
 		
 		event = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 		
 		if ( event != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		if ( event != "goal" )
@@ -6841,9 +6839,9 @@ bot_hq_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "hq", "start", "cap" );
+		self BotNotifyBotEvent( "hq", "start", "cap" );
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+		self SetScriptGoal( self.origin, 64 );
 		
 		while ( self istouching( gameobj.trigger ) && gameobj.ownerteam != myTeam && level.radio == radio )
 		{
@@ -6858,33 +6856,33 @@ bot_hq_loop()
 			self thread bot_do_random_action_for_objective( gameobj.trigger );
 		}
 		
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "hq", "stop", "cap" );
+		self BotNotifyBotEvent( "hq", "stop", "cap" );
 	}
 	else // we own it
 	{
 		if ( gameobj.objpoints[ myTeam ].isflashing ) // underattack
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "hq", "start", "defend" );
+			self BotNotifyBotEvent( "hq", "start", "defend" );
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+			self SetScriptGoal( origin, 64 );
 			self thread bot_hq_watch_flashing( gameobj, radio );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "hq", "stop", "defend" );
+			self BotNotifyBotEvent( "hq", "stop", "defend" );
 			return;
 		}
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -6894,11 +6892,11 @@ bot_hq_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 	}
 }
@@ -7041,21 +7039,21 @@ bot_sab_loop()
 			// kill defuser
 			if ( site maps\mp\bots\_bot_utility::bw_isInUse() ) // somebody is defusing our bomb we planted
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "start", "defuser" );
+				self BotNotifyBotEvent( "sab", "start", "defuser" );
 				
 				self.bot_lock_goal = true;
-				self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+				self SetScriptGoal( origin, 64 );
 				
 				self thread bot_defend_site( site );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				self.bot_lock_goal = false;
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "stop", "defuser" );
+				self BotNotifyBotEvent( "sab", "stop", "defuser" );
 				return;
 			}
 			
@@ -7066,11 +7064,11 @@ bot_sab_loop()
 			}
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
@@ -7081,7 +7079,7 @@ bot_sab_loop()
 		if ( !self maps\mp\bots\_bot_utility::bw_isBombCarrier() )
 		{
 			// lets escort the bomb carrier
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -7093,12 +7091,12 @@ bot_sab_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			self thread bot_escort_obj( bomb, carrier );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			return;
@@ -7112,39 +7110,39 @@ bot_sab_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "go", "plant" );
+		self BotNotifyBotEvent( "sab", "go", "plant" );
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 1 );
+		self SetScriptGoal( origin, 1 );
 		
 		self thread bot_go_plant( site );
 		event = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 		
 		if ( event != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
-		if ( event != "goal" || level.bombplanted || !self istouching( site.trigger ) || site maps\mp\bots\_bot_utility::bw_isInUse() || self maps\mp\bots\_bot_utility::bw_inLastStand() || self maps\mp\bots\_bot_utility::hasThreat() )
+		if ( event != "goal" || level.bombplanted || !self istouching( site.trigger ) || site maps\mp\bots\_bot_utility::bw_isInUse() || self maps\mp\bots\_bot_utility::bw_inLastStand() || self hasThreat() )
 		{
 			self.bot_lock_goal = false;
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "start", "plant" );
+		self BotNotifyBotEvent( "sab", "start", "plant" );
 		
 		self BotRandomStance();
-		self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+		self SetScriptGoal( self.origin, 64 );
 		self bot_wait_stop_move();
 		
 		waitTime = ( site.usetime / 1000 ) + 3;
-		self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+		self thread BotPressUse( waitTime );
 		wait waitTime;
 		
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "stop", "plant" );
+		self BotNotifyBotEvent( "sab", "stop", "plant" );
 	}
 	else if ( bombteam == otherTeam ) // the bomb is theirs, we are on the defense
 	{
@@ -7161,7 +7159,7 @@ bot_sab_loop()
 			// kill bomb carrier
 			if ( site.bots > 2 || randomint( 100 ) < 45 )
 			{
-				if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+				if ( self HasScriptGoal() )
 				{
 					return;
 				}
@@ -7173,12 +7171,12 @@ bot_sab_loop()
 				
 				origin = carrier.origin;
 				
-				self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+				self SetScriptGoal( origin, 64 );
 				self thread bot_escort_obj( bomb, carrier );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				return;
@@ -7191,22 +7189,22 @@ bot_sab_loop()
 			
 			if ( site maps\mp\bots\_bot_utility::bw_isInUse() ) // somebody is planting
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "start", "planter" );
+				self BotNotifyBotEvent( "sab", "start", "planter" );
 				
 				self.bot_lock_goal = true;
-				self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+				self SetScriptGoal( origin, 64 );
 				self thread bot_inc_bots( site );
 				
 				self thread bot_defend_site( site );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				self.bot_lock_goal = false;
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "stop", "planter" );
+				self BotNotifyBotEvent( "sab", "stop", "planter" );
 				return;
 			}
 			
@@ -7220,12 +7218,12 @@ bot_sab_loop()
 			}
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			self thread bot_inc_bots( site );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
@@ -7238,7 +7236,7 @@ bot_sab_loop()
 		// someone else is defusing, lets just hang around
 		if ( site.bots > 1 )
 		{
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -7248,23 +7246,23 @@ bot_sab_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			self thread bot_go_defuse( site );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			return;
 		}
 		
 		// lets go defuse
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "go", "defuse" );
+		self BotNotifyBotEvent( "sab", "go", "defuse" );
 		
 		self.bot_lock_goal = true;
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 1 );
+		self SetScriptGoal( origin, 1 );
 		self thread bot_inc_bots( site );
 		self thread bot_go_defuse( site );
 		
@@ -7272,49 +7270,49 @@ bot_sab_loop()
 		
 		if ( event != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
-		if ( event != "goal" || !level.bombplanted || site maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( site.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self maps\mp\bots\_bot_utility::hasThreat() )
+		if ( event != "goal" || !level.bombplanted || site maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( site.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self hasThreat() )
 		{
 			self.bot_lock_goal = false;
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "start", "defuse" );
+		self BotNotifyBotEvent( "sab", "start", "defuse" );
 		
 		self BotRandomStance();
-		self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+		self SetScriptGoal( self.origin, 64 );
 		self bot_wait_stop_move();
 		
 		waitTime = ( site.usetime / 1000 ) + 3;
-		self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+		self thread BotPressUse( waitTime );
 		wait waitTime;
 		
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "stop", "defuse" );
+		self BotNotifyBotEvent( "sab", "stop", "defuse" );
 	}
 	else // we need to go get the bomb!
 	{
 		origin = ( bomb.curorigin[ 0 ], bomb.curorigin[ 1 ], bomb.curorigin[ 2 ] + 5 );
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "start", "bomb" );
+		self BotNotifyBotEvent( "sab", "start", "bomb" );
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+		self SetScriptGoal( origin, 64 );
 		
 		self thread bot_get_obj( bomb );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sab", "stop", "bomb" );
+		self BotNotifyBotEvent( "sab", "stop", "bomb" );
 		return;
 	}
 }
@@ -7390,7 +7388,7 @@ bot_sd_defenders_loop( data )
 				origin = ( bomb.curorigin[ 0 ], bomb.curorigin[ 1 ], bomb.curorigin[ 2 ] + 5 );
 				
 				// hang around the bomb
-				if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+				if ( self HasScriptGoal() )
 				{
 					return;
 				}
@@ -7400,13 +7398,13 @@ bot_sd_defenders_loop( data )
 					return;
 				}
 				
-				self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+				self SetScriptGoal( origin, 256 );
 				
 				self thread bot_get_obj( bomb );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				return;
@@ -7449,21 +7447,21 @@ bot_sd_defenders_loop( data )
 		
 		if ( site maps\mp\bots\_bot_utility::bw_isInUse() ) // somebody is planting
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "start", "planter", site );
+			self BotNotifyBotEvent( "sd", "start", "planter", site );
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+			self SetScriptGoal( origin, 64 );
 			
 			self thread bot_defend_site( site );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "stop", "planter", site );
+			self BotNotifyBotEvent( "sd", "stop", "planter", site );
 			return;
 		}
 		
@@ -7474,11 +7472,11 @@ bot_sd_defenders_loop( data )
 		}
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -7503,7 +7501,7 @@ bot_sd_defenders_loop( data )
 	// someone is going to go defuse ,lets just hang around
 	if ( defuse.bots > 1 )
 	{
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -7513,22 +7511,22 @@ bot_sd_defenders_loop( data )
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		self thread bot_go_defuse( defuse );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		return;
 	}
 	
 	// lets defuse
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "go", "defuse" );
+	self BotNotifyBotEvent( "sd", "go", "defuse" );
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 1 );
+	self SetScriptGoal( origin, 1 );
 	self thread bot_inc_bots( defuse );
 	self thread bot_go_defuse( defuse );
 	
@@ -7536,29 +7534,29 @@ bot_sd_defenders_loop( data )
 	
 	if ( event != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	if ( event != "goal" || !level.bombplanted || defuse maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( defuse.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self maps\mp\bots\_bot_utility::hasThreat() )
+	if ( event != "goal" || !level.bombplanted || defuse maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( defuse.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self hasThreat() )
 	{
 		self.bot_lock_goal = false;
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "start", "defuse" );
+	self BotNotifyBotEvent( "sd", "start", "defuse" );
 	
 	self BotRandomStance();
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	self bot_wait_stop_move();
 	
 	waitTime = ( defuse.usetime / 1000 ) + 3;
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	self.bot_lock_goal = false;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "stop", "defuse" );
+	self BotNotifyBotEvent( "sd", "stop", "defuse" );
 }
 
 /*
@@ -7581,7 +7579,7 @@ bot_sd_defenders()
 	}
 	
 	data = spawnstruct();
-	data.rand = self maps\mp\bots\_bot_utility::BotGetRandom();
+	data.rand = self BotGetRandom();
 	
 	for ( ;; )
 	{
@@ -7637,22 +7635,22 @@ bot_sd_attackers_loop( data )
 		
 		if ( site maps\mp\bots\_bot_utility::bw_isInUse() ) // somebody is defusing
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "start", "defuser" );
+			self BotNotifyBotEvent( "sd", "start", "defuser" );
 			
 			self.bot_lock_goal = true;
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+			self SetScriptGoal( origin, 64 );
 			
 			self thread bot_defend_site( site );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "stop", "defuser" );
+			self BotNotifyBotEvent( "sd", "stop", "defuser" );
 			return;
 		}
 		
@@ -7663,11 +7661,11 @@ bot_sd_attackers_loop( data )
 		}
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -7692,7 +7690,7 @@ bot_sd_attackers_loop( data )
 		if ( isdefined( carrier ) )
 		{
 			// escort the bomb carrier
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -7704,12 +7702,12 @@ bot_sd_attackers_loop( data )
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			self thread bot_escort_obj( bomb, carrier );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			return;
@@ -7725,7 +7723,7 @@ bot_sd_attackers_loop( data )
 		// hang around the bomb if other is going to go get it
 		if ( bomb.bots > 1 )
 		{
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -7735,34 +7733,34 @@ bot_sd_attackers_loop( data )
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			
 			self thread bot_get_obj( bomb );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			return;
 		}
 		
 		// go get the bomb
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "start", "bomb" );
+		self BotNotifyBotEvent( "sd", "start", "bomb" );
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+		self SetScriptGoal( origin, 64 );
 		self thread bot_inc_bots( bomb );
 		self thread bot_get_obj( bomb );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "stop", "bomb" );
+		self BotNotifyBotEvent( "sd", "stop", "bomb" );
 		return;
 	}
 	
@@ -7805,39 +7803,39 @@ bot_sd_attackers_loop( data )
 	
 	origin = ( plant.curorigin[ 0 ] + 50, plant.curorigin[ 1 ] + 50, plant.curorigin[ 2 ] + 5 );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "go", "plant", plant );
+	self BotNotifyBotEvent( "sd", "go", "plant", plant );
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 1 );
+	self SetScriptGoal( origin, 1 );
 	self thread bot_go_plant( plant );
 	
 	event = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 	
 	if ( event != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	if ( event != "goal" || level.bombplanted || plant.visibleteam == "none" || !self istouching( plant.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self maps\mp\bots\_bot_utility::hasThreat() || plant maps\mp\bots\_bot_utility::bw_isInUse() )
+	if ( event != "goal" || level.bombplanted || plant.visibleteam == "none" || !self istouching( plant.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self hasThreat() || plant maps\mp\bots\_bot_utility::bw_isInUse() )
 	{
 		self.bot_lock_goal = false;
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "start", "plant", plant );
+	self BotNotifyBotEvent( "sd", "start", "plant", plant );
 	
 	self BotRandomStance();
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	self bot_wait_stop_move();
 	
 	waitTime = ( plant.usetime / 1000 ) + 3;
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	self.bot_lock_goal = false;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "sd", "stop", "plant", plant );
+	self BotNotifyBotEvent( "sd", "stop", "plant", plant );
 }
 
 /*
@@ -7860,7 +7858,7 @@ bot_sd_attackers()
 	}
 	
 	data = spawnstruct();
-	data.rand = self maps\mp\bots\_bot_utility::BotGetRandom();
+	data.rand = self BotGetRandom();
 	data.first = true;
 	
 	for ( ;; )
@@ -7891,19 +7889,19 @@ bot_cap_loop()
 		{
 			if ( !isdefined( theirflag.carrier ) && distancesquared( self.origin, theirflag.curorigin ) < distancesquared( self.origin, myflag.curorigin ) ) // no one has their flag and its closer
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "start", "their_flag", theirflag );
+				self BotNotifyBotEvent( "cap", "start", "their_flag", theirflag );
 				
 				self bot_cap_get_flag( theirflag );
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "stop", "their_flag", theirflag );
+				self BotNotifyBotEvent( "cap", "stop", "their_flag", theirflag );
 			}
 			else // go get it
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "start", "my_flag", myflag );
+				self BotNotifyBotEvent( "cap", "start", "my_flag", myflag );
 				
 				self bot_cap_get_flag( myflag );
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "stop", "my_flag", myflag );
+				self BotNotifyBotEvent( "cap", "stop", "my_flag", myflag );
 			}
 			
 			return;
@@ -7913,15 +7911,15 @@ bot_cap_loop()
 			if ( theirflag maps\mp\gametypes\_gameobjects::ishome() && randomint( 100 ) < 50 )
 			{
 				// take their flag
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "start", "their_flag", theirflag );
+				self BotNotifyBotEvent( "cap", "start", "their_flag", theirflag );
 				
 				self bot_cap_get_flag( theirflag );
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "stop", "their_flag", theirflag );
+				self BotNotifyBotEvent( "cap", "stop", "their_flag", theirflag );
 			}
 			else
 			{
-				if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+				if ( self HasScriptGoal() )
 				{
 					return;
 				}
@@ -7943,12 +7941,12 @@ bot_cap_loop()
 					
 					origin = carrier.origin;
 					
-					self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+					self SetScriptGoal( origin, 64 );
 					self thread bot_escort_obj( myflag, carrier );
 					
 					if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 					{
-						self maps\mp\bots\_bot_utility::ClearScriptGoal();
+						self ClearScriptGoal();
 					}
 					
 					return;
@@ -7965,28 +7963,28 @@ bot_cap_loop()
 					return;
 				}
 				
-				self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+				self SetScriptGoal( origin, 256 );
 				self thread bot_inc_bots( theirzone );
 				self thread bot_escort_obj( myflag, carrier );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 			}
 		}
 	}
 	else // our flag is ok
 	{
-		if ( self maps\mp\bots\_bot_utility::isFlagCarrier() ) // if have flag
+		if ( self isFlagCarrier() ) // if have flag
 		{
 			// go cap
 			origin = myzone.curorigin;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "start", "cap" );
+			self BotNotifyBotEvent( "cap", "start", "cap" );
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 32 );
+			self SetScriptGoal( origin, 32 );
 			
 			self thread bot_get_obj( myflag );
 			evt = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
@@ -7995,12 +7993,12 @@ bot_cap_loop()
 			
 			if ( evt != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "stop", "cap" );
+			self BotNotifyBotEvent( "cap", "stop", "cap" );
 			return;
 		}
 		
@@ -8008,17 +8006,17 @@ bot_cap_loop()
 		
 		if ( !isdefined( carrier ) ) // if no one has enemy flag
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "start", "their_flag", theirflag );
+			self BotNotifyBotEvent( "cap", "start", "their_flag", theirflag );
 			
 			self bot_cap_get_flag( theirflag );
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "cap", "stop", "their_flag", theirflag );
+			self BotNotifyBotEvent( "cap", "stop", "their_flag", theirflag );
 			return;
 		}
 		
 		// escort them
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -8030,12 +8028,12 @@ bot_cap_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		self thread bot_escort_obj( theirflag, carrier );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 	}
 }
@@ -8102,7 +8100,7 @@ bot_cap_get_flag( flag )
 	// go get it
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 32 );
+	self SetScriptGoal( origin, 32 );
 	
 	self thread bot_get_obj( flag );
 	
@@ -8110,7 +8108,7 @@ bot_cap_get_flag( flag )
 	
 	if ( evt != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	if ( evt != "goal" )
@@ -8119,7 +8117,7 @@ bot_cap_get_flag( flag )
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	curCarrier = flag getCarrierEntNum();
 	
 	while ( curCarrier == flag getCarrierEntNum() && self istouching( flag.trigger ) )
@@ -8133,7 +8131,7 @@ bot_cap_get_flag( flag )
 		}
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	
 	self.bot_lock_goal = false;
 }
@@ -8263,7 +8261,7 @@ bot_dem_attackers_loop()
 	// if we want the other team to win for overtime and they do not need to defuse, spawn kill
 	if ( ( ( bombed + bombs.size == 1 && timeleft >= 90 ) || ( shouldLet && !bombs.size ) ) && randomint( 100 ) < 95 )
 	{
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -8282,13 +8280,13 @@ bot_dem_attackers_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( spawnpoint.origin, 1024 );
+		self SetScriptGoal( spawnpoint.origin, 1024 );
 		
 		self thread bot_dem_attack_spawnkill();
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		return;
@@ -8314,11 +8312,11 @@ bot_dem_attackers_loop()
 		}
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( spawnpoint.origin, 512 );
+		self SetScriptGoal( spawnpoint.origin, 512 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -8334,21 +8332,21 @@ bot_dem_attackers_loop()
 		
 		if ( site maps\mp\bots\_bot_utility::bw_isInUse() ) // somebody is defusing
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "start", "defuser", site );
+			self BotNotifyBotEvent( "dem", "start", "defuser", site );
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+			self SetScriptGoal( origin, 64 );
 			
 			self thread bot_defend_site( site );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "stop", "defuser", site );
+			self BotNotifyBotEvent( "dem", "stop", "defuser", site );
 			return;
 		}
 		
@@ -8359,11 +8357,11 @@ bot_dem_attackers_loop()
 		}
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -8393,7 +8391,7 @@ bot_dem_attackers_loop()
 	// hang around the site if lots of time left
 	if ( plant.bots > 1 && timeleft >= 60 )
 	{
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -8403,22 +8401,22 @@ bot_dem_attackers_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		self thread bot_dem_go_plant( plant );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "go", "plant", plant );
+	self BotNotifyBotEvent( "dem", "go", "plant", plant );
 	
 	self.bot_lock_goal = true;
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 1 );
+	self SetScriptGoal( origin, 1 );
 	self thread bot_inc_bots( plant );
 	self thread bot_dem_go_plant( plant );
 	
@@ -8426,30 +8424,30 @@ bot_dem_attackers_loop()
 	
 	if ( event != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	if ( event != "goal" || ( plant.label == "_b" && level.bombbplanted ) || ( plant.label == "_a" && level.bombaplanted ) || plant maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( plant.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self maps\mp\bots\_bot_utility::hasThreat() )
+	if ( event != "goal" || ( plant.label == "_b" && level.bombbplanted ) || ( plant.label == "_a" && level.bombaplanted ) || plant maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( plant.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self hasThreat() )
 	{
 		self.bot_lock_goal = false;
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "start", "plant", plant );
+	self BotNotifyBotEvent( "dem", "start", "plant", plant );
 	
 	self BotRandomStance();
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	self bot_wait_stop_move();
 	
 	waitTime = ( plant.usetime / 1000 ) + 2.5;
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	
 	self.bot_lock_goal = false;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "stop", "plant", plant );
+	self BotNotifyBotEvent( "dem", "stop", "plant", plant );
 }
 
 /*
@@ -8554,7 +8552,7 @@ bot_dem_defenders_loop()
 	// or letting a bomb site to explode but a bomb is planted, so spawnkill
 	if ( ( !bombs.size && timeleft >= 60 && randomint( 100 ) < 95 ) || ( shouldLet && bombs.size == 1 ) )
 	{
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -8573,13 +8571,13 @@ bot_dem_defenders_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( spawnpoint.origin, 1024 );
+		self SetScriptGoal( spawnpoint.origin, 1024 );
 		
 		self thread bot_dem_defend_spawnkill();
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		return;
@@ -8605,11 +8603,11 @@ bot_dem_defenders_loop()
 		}
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( spawnpoint.origin, 512 );
+		self SetScriptGoal( spawnpoint.origin, 512 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -8625,21 +8623,21 @@ bot_dem_defenders_loop()
 		
 		if ( site maps\mp\bots\_bot_utility::bw_isInUse() ) // somebody is planting
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "start", "planter", site );
+			self BotNotifyBotEvent( "dem", "start", "planter", site );
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+			self SetScriptGoal( origin, 64 );
 			
 			self thread bot_defend_site( site );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "stop", "planter", site );
+			self BotNotifyBotEvent( "dem", "stop", "planter", site );
 			return;
 		}
 		
@@ -8651,11 +8649,11 @@ bot_dem_defenders_loop()
 		}
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -8686,7 +8684,7 @@ bot_dem_defenders_loop()
 	// hang around the site if not in danger of losing
 	if ( defuse.bots > 1 && bombed + bombs.size != 2 )
 	{
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -8696,23 +8694,23 @@ bot_dem_defenders_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		
 		self thread bot_dem_go_defuse( defuse );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "go", "defuse", defuse );
+	self BotNotifyBotEvent( "dem", "go", "defuse", defuse );
 	
 	self.bot_lock_goal = true;
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 1 );
+	self SetScriptGoal( origin, 1 );
 	self thread bot_inc_bots( defuse );
 	self thread bot_dem_go_defuse( defuse );
 	
@@ -8720,30 +8718,30 @@ bot_dem_defenders_loop()
 	
 	if ( event != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
-	if ( event != "goal" || ( defuse.label == "_b" && !level.bombbplanted ) || ( defuse.label == "_a" && !level.bombaplanted ) || defuse maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( defuse.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self maps\mp\bots\_bot_utility::hasThreat() )
+	if ( event != "goal" || ( defuse.label == "_b" && !level.bombbplanted ) || ( defuse.label == "_a" && !level.bombaplanted ) || defuse maps\mp\bots\_bot_utility::bw_isInUse() || !self istouching( defuse.trigger ) || self maps\mp\bots\_bot_utility::bw_inLastStand() || self hasThreat() )
 	{
 		self.bot_lock_goal = false;
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "start", "defuse", defuse );
+	self BotNotifyBotEvent( "dem", "start", "defuse", defuse );
 	
 	self BotRandomStance();
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	self bot_wait_stop_move();
 	
 	waitTime = ( defuse.usetime / 1000 ) + 3;
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	
 	self.bot_lock_goal = false;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "dem", "stop", "defuse", defuse );
+	self BotNotifyBotEvent( "dem", "stop", "defuse", defuse );
 }
 
 /*
@@ -8927,38 +8925,38 @@ bot_think_revive_loop()
 	
 	revive = maps\mp\bots\_bot_utility::bw_random( needsRevives );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "revive", "go", revive );
+	self BotNotifyBotEvent( "revive", "go", revive );
 	self.bot_lock_goal = true;
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( revive.origin, 64 );
+	self SetScriptGoal( revive.origin, 64 );
 	self thread stop_go_target_on_death( revive );
 	
 	ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "new_goal", "goal", "bad_path" );
 	
 	if ( ret != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	self.bot_lock_goal = false;
 	
-	if ( ret != "goal" || !isdefined( revive ) || distancesquared( self.origin, revive.origin ) >= 100 * 100 || !revive maps\mp\bots\_bot_utility::bw_inLastStand() || revive maps\mp\bots\_bot_utility::isBeingRevived() || !isalive( revive ) )
+	if ( ret != "goal" || !isdefined( revive ) || distancesquared( self.origin, revive.origin ) >= 100 * 100 || !revive maps\mp\bots\_bot_utility::bw_inLastStand() || revive isBeingRevived() || !isalive( revive ) )
 	{
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "revive", "start", revive );
+	self BotNotifyBotEvent( "revive", "start", revive );
 	
-	self maps\mp\bots\_bot_utility::BotFreezeControls( true );
+	self BotFreezeControls( true );
 	self bot_wait_stop_move();
 	
 	waitTime = 3.75;
-	self thread maps\mp\bots\_bot_utility::BotPressUse( waitTime );
+	self thread BotPressUse( waitTime );
 	wait waitTime;
 	
-	self maps\mp\bots\_bot_utility::BotFreezeControls( false );
+	self BotFreezeControls( false );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "revive", "stop", revive );
+	self BotNotifyBotEvent( "revive", "stop", revive );
 }
 
 /*
@@ -8979,7 +8977,7 @@ bot_think_revive()
 	{
 		wait( randomintrange( 1, 3 ) );
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() || self.bot_lock_goal )
+		if ( self HasScriptGoal() || self.bot_lock_goal )
 		{
 			continue;
 		}
@@ -8989,7 +8987,7 @@ bot_think_revive()
 			continue;
 		}
 		
-		if ( self isusingremote() || self maps\mp\bots\_bot_utility::BotIsFrozen() )
+		if ( self isusingremote() || self BotIsFrozen() )
 		{
 			continue;
 		}
@@ -9015,22 +9013,22 @@ bot_gtnw_loop()
 	
 	ourCapCount = level.nukesite.touchlist[ myTeam ];
 	theirCapCount = level.nukesite.touchlist[ theirteam ];
-	rand = self maps\mp\bots\_bot_utility::BotGetRandom();
+	rand = self BotGetRandom();
 	
 	if ( ( !ourCapCount && !theirCapCount ) || rand <= 20 )
 	{
 		// go cap the obj
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "gtnw", "go", "cap" );
+		self BotNotifyBotEvent( "gtnw", "go", "cap" );
 		
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+		self SetScriptGoal( origin, 64 );
 		self thread bots_watch_touch_obj( trigger );
 		
 		ret = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 		
 		if ( ret != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		if ( ret != "goal" || !self istouching( trigger ) )
@@ -9039,9 +9037,9 @@ bot_gtnw_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "gtnw", "start", "cap" );
+		self BotNotifyBotEvent( "gtnw", "start", "cap" );
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+		self SetScriptGoal( self.origin, 64 );
 		
 		while ( self istouching( trigger ) )
 		{
@@ -9056,10 +9054,10 @@ bot_gtnw_loop()
 			self thread bot_do_random_action_for_objective( trigger );
 		}
 		
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "gtnw", "stop", "cap" );
+		self BotNotifyBotEvent( "gtnw", "stop", "cap" );
 		return;
 	}
 	
@@ -9068,12 +9066,12 @@ bot_gtnw_loop()
 		// kill capturtour
 		self.bot_lock_goal = true;
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+		self SetScriptGoal( origin, 64 );
 		self thread bots_watch_touch_obj( trigger );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
@@ -9087,11 +9085,11 @@ bot_gtnw_loop()
 	}
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+	self SetScriptGoal( origin, 256 );
 	
 	if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	self.bot_lock_goal = false;
@@ -9142,15 +9140,15 @@ bot_oneflag_loop()
 		myzone = level.capzones[ myTeam ];
 		theirflag = level.teamflags[ otherTeam ];
 		
-		if ( self maps\mp\bots\_bot_utility::isFlagCarrier() )
+		if ( self isFlagCarrier() )
 		{
 			// go cap
 			origin = myzone.curorigin;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "oneflag", "start", "cap" );
+			self BotNotifyBotEvent( "oneflag", "start", "cap" );
 			
 			self.bot_lock_goal = true;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 32 );
+			self SetScriptGoal( origin, 32 );
 			
 			evt = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 			
@@ -9158,12 +9156,12 @@ bot_oneflag_loop()
 			
 			if ( evt != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
 			self.bot_lock_goal = false;
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "oneflag", "stop", "cap" );
+			self BotNotifyBotEvent( "oneflag", "stop", "cap" );
 			return;
 		}
 		
@@ -9171,15 +9169,15 @@ bot_oneflag_loop()
 		
 		if ( !isdefined( carrier ) ) // if no one has enemy flag
 		{
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "oneflag", "start", "their_flag" );
+			self BotNotifyBotEvent( "oneflag", "start", "their_flag" );
 			self bot_cap_get_flag( theirflag );
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "oneflag", "stop", "their_flag" );
+			self BotNotifyBotEvent( "oneflag", "stop", "their_flag" );
 			return;
 		}
 		
 		// escort them
 		
-		if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+		if ( self HasScriptGoal() )
 		{
 			return;
 		}
@@ -9191,12 +9189,12 @@ bot_oneflag_loop()
 			return;
 		}
 		
-		self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+		self SetScriptGoal( origin, 256 );
 		self thread bot_escort_obj( theirflag, carrier );
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 	}
 	else
@@ -9210,13 +9208,13 @@ bot_oneflag_loop()
 			
 			if ( !isdefined( carrier ) ) // someone doesnt has our flag
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "oneflag", "start", "my_flag" );
+				self BotNotifyBotEvent( "oneflag", "start", "my_flag" );
 				self bot_cap_get_flag( myflag );
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "oneflag", "stop", "my_flag" );
+				self BotNotifyBotEvent( "oneflag", "stop", "my_flag" );
 				return;
 			}
 			
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -9238,12 +9236,12 @@ bot_oneflag_loop()
 				
 				origin = carrier.origin;
 				
-				self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 64 );
+				self SetScriptGoal( origin, 64 );
 				self thread bot_escort_obj( myflag, carrier );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				return;
@@ -9260,19 +9258,19 @@ bot_oneflag_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			self thread bot_inc_bots( theirzone );
 			self thread bot_escort_obj( myflag, carrier );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 		else
 		{
 			// is home, lets hang around and protect
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -9284,12 +9282,12 @@ bot_oneflag_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( origin, 256 );
+			self SetScriptGoal( origin, 256 );
 			self thread bot_get_obj( myflag );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 	}
@@ -9335,16 +9333,16 @@ bot_arena_loop()
 	flag = level.arenaflag;
 	myTeam = self.team;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "arena", "go", "cap" );
+	self BotNotifyBotEvent( "arena", "go", "cap" );
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( flag.trigger.origin, 64 );
+	self SetScriptGoal( flag.trigger.origin, 64 );
 	
 	event = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 	
 	if ( event != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	if ( event != "goal" || !self istouching( flag.trigger ) )
@@ -9353,9 +9351,9 @@ bot_arena_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "arena", "start", "cap" );
+	self BotNotifyBotEvent( "arena", "start", "cap" );
 	
-	self maps\mp\bots\_bot_utility::SetScriptGoal( self.origin, 64 );
+	self SetScriptGoal( self.origin, 64 );
 	
 	while ( self istouching( flag.trigger ) && flag.ownerteam != myTeam )
 	{
@@ -9370,10 +9368,10 @@ bot_arena_loop()
 		self thread bot_do_random_action_for_objective( flag.trigger );
 	}
 	
-	self maps\mp\bots\_bot_utility::ClearScriptGoal();
+	self ClearScriptGoal();
 	self.bot_lock_goal = false;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "arena", "stop", "cap" );
+	self BotNotifyBotEvent( "arena", "stop", "cap" );
 }
 
 /*
@@ -9443,10 +9441,10 @@ bot_vip_loop()
 			if ( isdefined( level.extractionzone ) && !isdefined( level.extractiontime ) )
 			{
 				// go to extraction zone
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "vip", "start", "cap" );
+				self BotNotifyBotEvent( "vip", "start", "cap" );
 				
 				self.bot_lock_goal = true;
-				self maps\mp\bots\_bot_utility::SetScriptGoal( level.extractionzone.trigger.origin, 32 );
+				self SetScriptGoal( level.extractionzone.trigger.origin, 32 );
 				
 				evt = self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" );
 				
@@ -9454,12 +9452,12 @@ bot_vip_loop()
 				
 				if ( evt != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
 				self.bot_lock_goal = false;
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "vip", "stop", "cap" );
+				self BotNotifyBotEvent( "vip", "stop", "cap" );
 			}
 		}
 		else if ( isdefined( vip ) )
@@ -9470,17 +9468,17 @@ bot_vip_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( vip.origin, 256 );
+			self SetScriptGoal( vip.origin, 256 );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 	}
 	else
 	{
-		if ( isdefined( level.extractionzone ) && !isdefined( level.extractiontime ) && self maps\mp\bots\_bot_utility::BotGetRandom() < 65 )
+		if ( isdefined( level.extractionzone ) && !isdefined( level.extractiontime ) && self BotGetRandom() < 65 )
 		{
 			// camp the extraction zone
 			if ( distancesquared( level.extractionzone.trigger.origin, self.origin ) <= 1024 * 1024 )
@@ -9488,21 +9486,21 @@ bot_vip_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( level.extractionzone.trigger.origin, 256 );
+			self SetScriptGoal( level.extractionzone.trigger.origin, 256 );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 		else if ( isdefined( vip ) )
 		{
 			// kill the vip
-			self maps\mp\bots\_bot_utility::SetScriptGoal( vip.origin, 32 );
+			self SetScriptGoal( vip.origin, 32 );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 	}
@@ -9593,21 +9591,21 @@ bot_conf_loop()
 		return;
 	}
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "conf", "start", "cap", tag );
+	self BotNotifyBotEvent( "conf", "start", "cap", tag );
 	
 	self.bot_lock_goal = true;
-	self maps\mp\bots\_bot_utility::SetScriptGoal( tag.trigger.origin, 16 );
+	self SetScriptGoal( tag.trigger.origin, 16 );
 	self thread bot_inc_bots( tag, true );
 	self thread bots_watch_touch_obj( tag.trigger );
 	
 	if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 	{
-		self maps\mp\bots\_bot_utility::ClearScriptGoal();
+		self ClearScriptGoal();
 	}
 	
 	self.bot_lock_goal = false;
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "conf", "stop", "cap", tag );
+	self BotNotifyBotEvent( "conf", "stop", "cap", tag );
 }
 
 /*
@@ -9664,7 +9662,7 @@ bots_watch_grnd()
 			break;
 		}
 		
-		if ( self maps\mp\gametypes\grnd::isingrindzone() )
+		if ( ( isdefined( level.grnd_zone ) && distance2d( level.grnd_zone.origin, self.origin ) < 300 ) )
 		{
 			break;
 		}
@@ -9685,7 +9683,7 @@ bots_watch_grnd()
 */
 bot_grnd_loop()
 {
-	if ( isdefined( self.ingrindzone ) && self.ingrindzone && isreallyalive( self ) && self.team != "spectator" && self maps\mp\gametypes\grnd::isingrindzone() )
+	if ( isdefined( self.ingrindzone ) && self.ingrindzone && isreallyalive( self ) && self.team != "spectator" && ( isdefined( level.grnd_zone ) && distance2d( level.grnd_zone.origin, self.origin ) < 300 ) )
 	{
 		// in the grnd zone
 		
@@ -9698,7 +9696,7 @@ bot_grnd_loop()
 			{
 				player = level.players[ i ];
 				
-				if ( isdefined( player.ingrindzone ) && player.ingrindzone && isreallyalive( player ) && player.team != "spectator" && player maps\mp\gametypes\grnd::isingrindzone() )
+				if ( isdefined( player.ingrindzone ) && player.ingrindzone && isreallyalive( player ) && player.team != "spectator" && ( isdefined( level.grnd_zone ) && distance2d( level.grnd_zone.origin, player.origin ) < 300 ) )
 				{
 					target = player;
 					
@@ -9711,28 +9709,28 @@ bot_grnd_loop()
 			
 			if ( isdefined( target ) )
 			{
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "grnd", "start", "kill", target );
+				self BotNotifyBotEvent( "grnd", "start", "kill", target );
 				
-				self maps\mp\bots\_bot_utility::SetScriptGoal( target.origin, 32 );
+				self SetScriptGoal( target.origin, 32 );
 				self thread stop_go_target_on_death( target );
 				
 				if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 				{
-					self maps\mp\bots\_bot_utility::ClearScriptGoal();
+					self ClearScriptGoal();
 				}
 				
-				self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "grnd", "stop", "kill", target );
+				self BotNotifyBotEvent( "grnd", "stop", "kill", target );
 			}
 		}
 		else
 		{
 			// stay in the zone
 			goal = self.origin;
-			self maps\mp\bots\_bot_utility::SetScriptGoal( goal, 64 );
+			self SetScriptGoal( goal, 64 );
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "grnd", "start", "cap" );
+			self BotNotifyBotEvent( "grnd", "start", "cap" );
 			
-			while ( self maps\mp\bots\_bot_utility::HasScriptGoal() && self maps\mp\bots\_bot_utility::GetScriptGoal() == goal && self maps\mp\gametypes\grnd::isingrindzone() )
+			while ( self HasScriptGoal() && self GetScriptGoal() == goal && ( isdefined( level.grnd_zone ) && distance2d( level.grnd_zone.origin, self.origin ) < 300 ) )
 			{
 				if ( level.grnd_numplayers[ level.otherteam[ self.team ] ] )
 				{
@@ -9744,12 +9742,12 @@ bot_grnd_loop()
 				self thread bot_do_random_action_for_objective( level.grnd_zone );
 			}
 			
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() && self maps\mp\bots\_bot_utility::GetScriptGoal() == goal )
+			if ( self HasScriptGoal() && self GetScriptGoal() == goal )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 			
-			self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "grnd", "stop", "cap" );
+			self BotNotifyBotEvent( "grnd", "stop", "cap" );
 		}
 		
 		return;
@@ -9757,21 +9755,21 @@ bot_grnd_loop()
 	
 	if ( randomint( 100 ) < 40 || level.grnd_numplayers[ self.team ] <= 0 )
 	{
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "grnd", "start", "go_cap" );
+		self BotNotifyBotEvent( "grnd", "start", "go_cap" );
 		
 		// go to grnd zone
 		self.bot_lock_goal = true;
-		self maps\mp\bots\_bot_utility::SetScriptGoal( level.grnd_zone.origin, 32 );
+		self SetScriptGoal( level.grnd_zone.origin, 32 );
 		self thread bots_watch_grnd();
 		
 		if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 		{
-			self maps\mp\bots\_bot_utility::ClearScriptGoal();
+			self ClearScriptGoal();
 		}
 		
 		self.bot_lock_goal = false;
 		
-		self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "grnd", "stop", "go_cap" );
+		self BotNotifyBotEvent( "grnd", "stop", "go_cap" );
 	}
 }
 
@@ -9816,24 +9814,24 @@ bot_tdef_loop()
 	{
 		if ( level.gameflag maps\mp\gametypes\_gameobjects::getownerteam() == level.otherteam[ self.team ] )
 		{
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
 			
 			// go kill
-			self maps\mp\bots\_bot_utility::SetScriptGoal( level.gameflag.carrier.origin, 64 );
+			self SetScriptGoal( level.gameflag.carrier.origin, 64 );
 			self thread bot_escort_obj( level.gameflag, level.gameflag.carrier );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 		else if ( level.gameflag.carrier != self )
 		{
 			// go protect
-			if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+			if ( self HasScriptGoal() )
 			{
 				return;
 			}
@@ -9843,15 +9841,15 @@ bot_tdef_loop()
 				return;
 			}
 			
-			self maps\mp\bots\_bot_utility::SetScriptGoal( level.gameflag.carrier.origin, 256 );
+			self SetScriptGoal( level.gameflag.carrier.origin, 256 );
 			self thread bot_escort_obj( level.gameflag, level.gameflag.carrier );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
-		else if ( self maps\mp\bots\_bot_utility::BotGetRandom() < 70 )
+		else if ( self BotGetRandom() < 70 )
 		{
 			// we haev flag, lets run away from enemies
 			avg_org = ( 0, 0, 0 );
@@ -9902,11 +9900,11 @@ bot_tdef_loop()
 				if ( isdefined( wp ) )
 				{
 					self.bot_lock_goal = true;
-					self maps\mp\bots\_bot_utility::SetScriptGoal( wp.origin, 256 );
+					self SetScriptGoal( wp.origin, 256 );
 					
 					if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 					{
-						self maps\mp\bots\_bot_utility::ClearScriptGoal();
+						self ClearScriptGoal();
 					}
 					
 					self.bot_lock_goal = false;
@@ -9918,11 +9916,11 @@ bot_tdef_loop()
 	}
 	
 	// go get it
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "tdef", "start", "cap" );
+	self BotNotifyBotEvent( "tdef", "start", "cap" );
 	
 	self bot_cap_get_flag( level.gameflag );
 	
-	self maps\mp\bots\_bot_utility::BotNotifyBotEvent( "tdef", "stop", "cap" );
+	self BotNotifyBotEvent( "tdef", "stop", "cap" );
 }
 
 /*
@@ -9962,7 +9960,7 @@ bot_tdef()
 */
 bot_infect_loop()
 {
-	if ( self maps\mp\bots\_bot_utility::HasScriptGoal() )
+	if ( self HasScriptGoal() )
 	{
 		return;
 	}
@@ -9998,12 +9996,12 @@ bot_infect_loop()
 		
 		if ( isdefined( target ) )
 		{
-			self maps\mp\bots\_bot_utility::SetScriptGoal( target.origin, 32 );
+			self SetScriptGoal( target.origin, 32 );
 			self thread stop_go_target_on_death( target );
 			
 			if ( self maps\mp\bots\_bot_utility::bw_waittill_any_return( "goal", "bad_path", "new_goal" ) != "new_goal" )
 			{
-				self maps\mp\bots\_bot_utility::ClearScriptGoal();
+				self ClearScriptGoal();
 			}
 		}
 	}

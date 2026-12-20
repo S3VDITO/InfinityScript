@@ -4,6 +4,8 @@
 
 bw_init()
 {
+	setdvar( "developer", 1 );
+	setdvar( "developer_script", 1 );
 	maps\mp\bots\_bw_adapter::bw_init();
 
 	setdvar( "bots_main", 1 );

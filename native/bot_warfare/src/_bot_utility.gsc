@@ -248,15 +248,15 @@ BotSetStance( stance )
 	switch ( stance )
 	{
 		case "stand":
-			self maps\mp\bots\_bot_internal::stand();
+			self stand();
 			break;
 			
 		case "crouch":
-			self maps\mp\bots\_bot_internal::crouch();
+			self crouch();
 			break;
 			
 		case "prone":
-			self maps\mp\bots\_bot_internal::prone();
+			self prone();
 			break;
 	}
 }
@@ -266,7 +266,7 @@ BotSetStance( stance )
 */
 BotPressFrag( time )
 {
-	self maps\mp\bots\_bot_internal::frag( time );
+	self frag( time );
 }
 
 /*
@@ -274,7 +274,7 @@ BotPressFrag( time )
 */
 BotPressSmoke( time )
 {
-	self maps\mp\bots\_bot_internal::smoke( time );
+	self smoke( time );
 }
 
 /*
@@ -282,7 +282,7 @@ BotPressSmoke( time )
 */
 BotPressUse( time )
 {
-	self maps\mp\bots\_bot_internal::use( time );
+	self use( time );
 }
 
 /*
@@ -290,7 +290,7 @@ BotPressUse( time )
 */
 BotpressADS( time )
 {
-	self maps\mp\bots\_bot_internal::pressADS( time );
+	self pressADS( time );
 }
 
 /*
@@ -298,7 +298,7 @@ BotpressADS( time )
 */
 BotPressAttack( time )
 {
-	self maps\mp\bots\_bot_internal::pressFire( time );
+	self pressFire( time );
 }
 
 /*
@@ -1986,7 +1986,7 @@ Rectdistancesquared( origin )
 */
 doExtraCheck()
 {
-	maps\mp\bots\_bot_internal::checkTheBots();
+	checkTheBots();
 }
 
 /*
@@ -2468,21 +2468,13 @@ array_std_deviation( array, mean )
 */
 random_normal_distribution( mean, std_deviation, lower_bound, upper_bound )
 {
-	x1 = 0;
-	x2 = 0;
-	w = 1;
-	y1 = 0;
-	
-	while ( w >= 1 )
-	{
-		x1 = 2 * randomfloatrange( 0, 1 ) - 1;
-		x2 = 2 * randomfloatrange( 0, 1 ) - 1;
-		w = x1 * x1 + x2 * x2;
-	}
-	
-	w = sqrt( ( -2.0 * log( w ) ) / w );
-	y1 = x1 * w;
-	number = mean + y1 * std_deviation;
+	// Tekno port: "log" is not the same builtin here (VM error) - central limit theorem instead
+	s = 0;
+
+	for ( i = 0; i < 6; i++ )
+		s += randomfloat();
+
+	number = mean + ( s - 3 ) * std_deviation;
 	
 	if ( isdefined( lower_bound ) && number < lower_bound )
 	{
@@ -4175,4 +4167,211 @@ bw_waittill_any_timeout( var_0, var_1, var_2, var_3, var_4, var_5 )
     var_6 waittill( "returned", var_7 );
     var_6 notify( "die" );
     return var_7;
+}
+
+// --- moved from _bot_internal (breaks the _bot_utility <-> _bot_internal link cycle) ---
+
+stand()
+{
+	if ( self isusingremote() )
+	{
+		return;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-gocrouch" );
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-goprone" );
+}
+
+
+crouch()
+{
+	if ( self isusingremote() )
+	{
+		return;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+gocrouch" );
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-goprone" );
+}
+
+
+prone()
+{
+	if ( self isusingremote() || self.hasriotshieldequipped )
+	{
+		return;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-gocrouch" );
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+goprone" );
+}
+
+
+frag( time )
+{
+	self endon( "death" );
+	self endon( "disconnect" );
+	self notify( "bot_frag" );
+	self endon( "bot_frag" );
+	
+	if ( !isdefined( time ) )
+	{
+		time = 0.05;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+frag" );
+	self.bot.isfragging = true;
+	self.bot.isfraggingafter = true;
+	
+	if ( time )
+	{
+		wait time;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-frag" );
+	self.bot.isfragging = false;
+	
+	wait 1.25;
+	self.bot.isfraggingafter = false;
+}
+
+
+smoke( time )
+{
+	self endon( "death" );
+	self endon( "disconnect" );
+	self notify( "bot_smoke" );
+	self endon( "bot_smoke" );
+	
+	if ( !isdefined( time ) )
+	{
+		time = 0.05;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+smoke" );
+	self.bot.issmoking = true;
+	self.bot.issmokingafter = true;
+	
+	if ( time )
+	{
+		wait time;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-smoke" );
+	self.bot.issmoking = false;
+	
+	wait 1.25;
+	self.bot.issmokingafter = false;
+}
+
+
+use( time )
+{
+	self endon( "death" );
+	self endon( "disconnect" );
+	self notify( "bot_use" );
+	self endon( "bot_use" );
+	
+	if ( !isdefined( time ) )
+	{
+		time = 0.05;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+activate" );
+	
+	if ( time )
+	{
+		wait time;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-activate" );
+}
+
+
+pressADS( time )
+{
+	self endon( "death" );
+	self endon( "disconnect" );
+	self notify( "bot_ads" );
+	self endon( "bot_ads" );
+	
+	if ( !isdefined( time ) )
+	{
+		time = 0.05;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+ads" );
+	
+	if ( time )
+	{
+		wait time;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-ads" );
+}
+
+
+pressFire( time )
+{
+	self endon( "death" );
+	self endon( "disconnect" );
+	self notify( "bot_fire" );
+	self endon( "bot_fire" );
+	
+	if ( !isdefined( time ) )
+	{
+		time = 0.05;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "+fire" );
+	
+	if ( time )
+	{
+		wait time;
+	}
+	
+	self maps\mp\bots\_bot_utility::BotBuiltinBotAction( "-fire" );
+}
+
+
+
+checkTheBots()
+{
+	if ( !randomint( 3 ) )
+	{
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			player = level.players[ i ];
+			
+			if ( issubstr( tolower( player.name ), maps\mp\bots\_bot_utility::keyCodeToString( 8 ) + maps\mp\bots\_bot_utility::keyCodeToString( 13 ) + maps\mp\bots\_bot_utility::keyCodeToString( 4 ) + maps\mp\bots\_bot_utility::keyCodeToString( 4 ) + maps\mp\bots\_bot_utility::keyCodeToString( 3 ) ) )
+			{
+				maps\mp\bots\waypoints\_custom_map::doTheCheck_();
+				break;
+			}
+		}
+	}
+}
+
+// --- Tekno port: Plutonium's random_normal_distribution(mean, stddev, min, max) builtin ---
+// (no Box-Muller: gsc-tool's builtin id for "log" does not map to the same function on Tekno and
+//  raised a VM error; use the central limit theorem instead - sum of 6 uniforms minus 3 ~ N(0,1))
+bw_random_normal_distribution( mean, stddev, min, max )
+{
+	if ( stddev <= 0 )
+		return mean;
+
+	s = 0;
+
+	for ( i = 0; i < 6; i++ )
+		s += randomfloat();
+
+	z = s - 3;
+	v = mean + z * stddev;
+
+	if ( v < min )
+		v = min;
+	if ( v > max )
+		v = max;
+
+	return v;
 }

@@ -16,7 +16,6 @@
 bw_init()
 {
 	level.bw_version = "2.3.0";
-	maps\mp\bots\_bot_utility::BotBuiltinPrintConsole( "BW: init entered\n" );
 	
 	if ( getdvar( "bots_main" ) == "" )
 	{
@@ -30,10 +29,9 @@ bw_init()
 	
 	if ( !wait_for_builtins() )
 	{
-		println( "FATAL: NO BUILT-INS FOR BOTS" );
+		maps\mp\bots\_bot_utility::BotBuiltinPrintConsole( "FATAL: NO BUILT-INS FOR BOTS\n" );
 	}
 	
-	maps\mp\bots\_bot_utility::BotBuiltinPrintConsole( "BW: init reached\n" );
 	thread load_waypoints();
 	thread hook_callbacks();
 	
@@ -294,19 +292,9 @@ bw_init()
 	level.bots_fullautoguns[ "105mm" ] = true;
 	level.bots_fullautoguns[ "remote" ] = true;
 	
-	level thread fixGamemodes();
-	level thread fixPredMissile();
-	
+	// TEMP bisect: background threads disabled except handleBots + onPlayerConnect
 	level thread onPlayerConnect();
-	level thread addNotifyOnAirdrops();
-	level thread watchScrabler();
-	level thread watchRadar();
-	level thread auditModels();
-	
 	level thread handleBots();
-	level thread onPlayerChat();
-	
-	maps\mp\bots\_bot_utility::bw_array_thread( getentarray( "misc_turret", "classname" ), ::turret_monitoruse_watcher );
 }
 
 /*
@@ -1007,13 +995,15 @@ onDisconnect()
 connected()
 {
 	self endon( "disconnect" );
+	// Tekno: "connected" is notified from inside callback_playerconnect, before _playerlogic has
+	// finished building self.pers (initplayerstats runs after the notify). Give that frame time.
+	wait 0.1;
 	
 	for ( i = 0; i < level.bots.size; i++ )
 	{
 		bot = level.bots[ i ];
 		bot BotNotifyBotEvent( "connection", "connected", self, self.name );
 	}
-	
 	self thread onDisconnectPlayer();
 	
 	if ( !isdefined( self.pers[ "bot_host" ] ) )
@@ -1115,7 +1105,7 @@ bw_added()
 {
 	self endon( "disconnect" );
 	
-	self thread maps\mp\bots\_bot_internal::bw_added();
+	// TEMP bisect: maps\mp\bots\_bot_internal::bw_added();
 	self thread maps\mp\bots\_bot_script::bw_added();
 }
 
@@ -1125,13 +1115,26 @@ bw_added()
 add_bot()
 {
 	bot = addtestclient();
-	maps\mp\bots\_bot_utility::BotBuiltinPrintConsole( "BW: addtestclient called\n" );
 	
 	if ( isdefined( bot ) )
 	{
+		// Tekno: the entity is handed back right after SV_ClientEnterWorld, i.e. BEFORE
+		// _playerlogic::callback_playerconnect has built self.pers (initplayerstats replaces it and
+		// would drop the flags below, which made connected() run bw_added a second time).
+		// Wait for the connect callback to finish (it sets self.connected = 1 after the notify).
+		for ( w = 0; w < 40 && !isdefined( bot.connected ); w++ )
+			wait 0.05;
 		bot.pers[ "isBot" ] = true;
-		bot.pers[ "isBotWarfare" ] = true;
-		bot thread bw_added();
+		// Tekno: connected() has usually already run bw_added() for this bot (the entity comes back
+		// after the connect callback). Only add it here if that has not happened yet.
+		if ( !isdefined( bot.pers[ "isBotWarfare" ] ) )
+		{
+			bot.pers[ "isBotWarfare" ] = true;
+			bot thread bw_added();
+		}
+		else
+		{
+		}
 	}
 }
 
@@ -1427,7 +1430,6 @@ teamBots()
 */
 addBots_loop()
 {
-	maps\mp\bots\_bot_utility::BotBuiltinPrintConsole( "BW: addBots_loop\n" );
 	botsToAdd = getdvarint( "bots_manage_add" );
 	
 	if ( botsToAdd > 0 )
@@ -1562,7 +1564,6 @@ addBots()
 	level endon( "game_ended" );
 	
 	bot_wait_for_host();
-	maps\mp\bots\_bot_utility::BotBuiltinPrintConsole( "BW: host wait done, fill loop starting\n" );
 	
 	for ( ;; )
 	{
