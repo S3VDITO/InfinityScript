@@ -25,7 +25,6 @@
             try
             {
                 ScriptLoader.Initialize();
-                GscLoader.Install();
             }
             catch (Exception ex)
             {
