@@ -91,6 +91,8 @@ static void EarlyInstall(void)
     char exeDir[MAX_PATH]; GetModuleFileNameA(NULL, exeDir, MAX_PATH);
     char* slash = strrchr(exeDir, '\\'); if (slash) *slash = 0;
     _snprintf(g_root, MAX_PATH - 1, "%s\\custom_scripts", exeDir);
+    _snprintf(g_stockDir, MAX_PATH - 1, "%s\\stock", g_root);   // stock .gscbin for #include
+    g_hotCompile = HotCompile;   // TeknoGSC: compile .gsc sources on first fetch
     char logPath[MAX_PATH]; _snprintf(logPath, MAX_PATH - 1, "%s\\gsc_hook.log", exeDir);
     g_log = CreateFileA(logPath, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
 

@@ -11,3 +11,11 @@
 
 ## Loop
 build_d3d9.bat -> taskkill iw5mp_server.exe + TeknoMW3_Server_Launcher.exe -> sleep 3 -> copy d3d9.dll -> del gsc_hook.log -> run_server.cmd -> sleep 25 -> grep gsc_hook.log. Sources: %TEMP%\adv (predator), %TEMP%\bw6 (bots), %TEMP%\bw5\dm_build (dm). Compile with -w <dir> that holds the stock .gscbin includes (plut_iw5\compiled\iw5).
+
+## Update (later session): TeknoGSC v0.2.0 - drop-in .gsc
+* Loader now embeds xensik gsc-tool (xsk-gsc, IW5 PC) and compiles custom_scripts/<name>.gsc itself; sources of truth: github.com/S3VDITO/TeknoGSC (loader/, third_party/gsc-tool/, dist/). tools/gsc_hook here is synced from it.
+* Build: loader\build.bat in the TeknoGSC repo (premake5 + msbuild, x86 release). In-process output is byte-identical to gsc-tool.exe.
+* Tried and REVERTED: a compiler flag emitting inline function names instead of stock token slots. It broke dm -> maps\mp\bots\mb::init (the caller is compiled to a slot lookup for `init`), so the killstreak overrides silently never installed. Entry points must still be renamed.
+* Include lookup order: custom_scripts/<name>.gsc, then custom_scripts/stock/<tokenid>.gscbin, then custom_scripts/stock/<name>.gscbin. dist ships 11 stock .gscbin for that.
+* Verified in game: predator + pavelow overrides work when loaded from .gsc via hotload.
+* Bots: still paused; bot scripts are NOT shipped in TeknoGSC (dist has mb.gsc with bots_main 0 only).

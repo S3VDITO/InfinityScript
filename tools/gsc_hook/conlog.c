@@ -6,6 +6,7 @@
 #include "hook_core.h"
 
 #define COM_PRINTF_CALLSITE 0x4CB980
+#define COM_PRINTF             0x4CB940   // Com_Printf(level, fmt, ...) cdecl
 #define COM_PRINT_CORE 0x4CB8A0
 typedef void (__cdecl *ComPrintCoreFn)(int level, const char* text);
 static volatile LONG g_on = 0;
@@ -43,3 +44,14 @@ void InstallConLog(void)
     Log("conlog: Com_Printf callsite hooked");
 }
 void ConLog_Enable(int on) { g_on = on; }
+
+// Print a line into the server's own console (the engine's Com_Printf, 0x4CB940: cdecl (level, fmt, ...)).
+// Used to tell the user which custom scripts got loaded. level 0 = always shown.
+typedef void (__cdecl *ComPrintfFn)(int level, const char* fmt, ...);
+void ConPrint(const char* fmt, ...)
+{
+    char buf[512];
+    va_list ap; va_start(ap, fmt); _vsnprintf(buf, sizeof(buf) - 1, fmt, ap); va_end(ap);
+    buf[sizeof(buf) - 1] = 0;
+    ((ComPrintfFn)COM_PRINTF)(0, "%s", buf);
+}

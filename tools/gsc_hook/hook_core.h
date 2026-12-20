@@ -65,6 +65,7 @@ static BYTE*       g_pendingStack = NULL;  static DWORD g_pendingStackLen = 0;
 static BYTE*       g_pendingCode  = NULL;  static DWORD g_pendingCodeLen  = 0;
 static SptHeader*  g_pendingHeader = NULL;
 static BOOL        g_pendingCodeOver = FALSE;
+static char         g_pendingName[96] = "";     // engine name of the script being parked (for the console line)
 static SptHeader*  g_templateHeader = NULL;
 static const char* g_dumpName = "maps/mp/gametypes/dm";
 static volatile LONG g_dumpArmed = 0;
@@ -89,6 +90,8 @@ static int   g_preloadCount = 0;
 static CRITICAL_SECTION g_logLock; static LONG g_logLockInit = 0;
 static void LogLockInit(void) { if (InterlockedCompareExchange(&g_logLockInit, 1, 0) == 0) { InitializeCriticalSectionAndSpinCount(&g_logLock, 4000); g_logLockInit = 2; } else { while (g_logLockInit != 2) Sleep(0); } }
 static void LogRaw(const char* s, int n) { if (g_log == INVALID_HANDLE_VALUE) return; DWORD written; SetFilePointer(g_log, 0, NULL, FILE_END); WriteFile(g_log, s, n, &written, NULL); }
+void ConPrint(const char* fmt, ...);   // conlog.c: print into the server console
+
 static void Log(const char* fmt, ...)
 {
     if (g_log == INVALID_HANDLE_VALUE) return;
@@ -190,6 +193,61 @@ static struct { char name[96]; void* hdr; } g_built[32]; static int g_builtCount
 static void* BuiltLookup(const char* n) { for (int i = 0; i < g_builtCount; i++) if (!_stricmp(g_built[i].name, n)) return g_built[i].hdr; return NULL; }
 static int g_builtDbg = 0;
 
+// TeknoGSC hot-compile: compile custom_scripts\<name>.gsc in memory and cache <name> + .code.
+// Returns 1 when the pair now exists on disk (caller re-reads it the normal way).
+typedef int (*HotCompileFn)(const char*, const char*, int, unsigned char**, unsigned long*, unsigned char**, unsigned long*, char*, int);
+// the C++ side (hotload.cpp) exports HotCompile; the C side links it directly (see d3d9.c)
+extern int HotCompile(const char*, const char*, int, unsigned char**, unsigned long*, unsigned char**, unsigned long*, char*, int);
+static HotCompileFn g_hotCompile = NULL;
+static int  g_hotCompileAttempted = 0;
+static char g_stockDir[MAX_PATH] = "";
+
+static int g_hotDbg = 0;
+static int TryHotCompile(const char* path, const char* engineName)
+{
+    if (!g_hotCompile) return 0;
+    char gscPath[MAX_PATH]; _snprintf(gscPath, sizeof(gscPath) - 1, "%s.gsc", path);
+    HANDLE hg = CreateFileA(gscPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (hg == INVALID_HANDLE_VALUE) return 0;   // no source: nothing to compile
+    FILETIME srcTime; GetFileTime(hg, NULL, NULL, &srcTime); CloseHandle(hg);
+
+    // cache: the packed pair is rewritten by hand or by pack_gsc.py; a source that is not newer
+    // than the cached .code means the pair is up to date -> keep it.
+    char codePath[MAX_PATH]; _snprintf(codePath, sizeof(codePath) - 1, "%s.code", path);
+    HANDLE hc = CreateFileA(codePath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (hc != INVALID_HANDLE_VALUE)
+    {
+        FILETIME codeTime; int have = GetFileTime(hc, NULL, NULL, &codeTime); CloseHandle(hc);
+        if (have && CompareFileTime(&srcTime, &codeTime) <= 0) return 0;
+    }
+    if (g_hotDbg < 3) { g_hotDbg++; Log("hotload: %s source is newer than the cache -> recompiling", engineName); }
+
+    unsigned char *stk = NULL, *code = NULL; unsigned long stkLen = 0, codeLen = 0; char err[512];
+    if (!g_hotCompile(gscPath, g_stockDir[0] ? g_stockDir : ".", 0, &stk, &stkLen, &code, &codeLen, err, sizeof(err)))
+    {
+        Log("hotload: %s: compile error: %s", engineName, err);
+        ConPrint("[GSC] ERROR in %s.gsc: %s\n", engineName, err);
+        if (stk) HeapFree(g_heap, 0, stk); if (code) HeapFree(g_heap, 0, code);
+        return 0;
+    }
+
+    // cache next to the source: <engine-name> (stack) + <engine-name>.code (bytecode), i.e. the
+    // exact files pack_gsc.py would have produced, so the normal path serves every later fetch.
+    int ok = 0;
+    HANDLE hw = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    if (hw != INVALID_HANDLE_VALUE)
+    {
+        DWORD w = 0; WriteFile(hw, stk, stkLen, &w, NULL); CloseHandle(hw);
+        char cpath[MAX_PATH]; _snprintf(cpath, sizeof(cpath) - 1, "%s.code", path);
+        hw = CreateFileA(cpath, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+        if (hw != INVALID_HANDLE_VALUE) { WriteFile(hw, code, codeLen, &w, NULL); CloseHandle(hw); ok = 1; }
+    }
+    HeapFree(g_heap, 0, stk); HeapFree(g_heap, 0, code);
+    Log("hotload: compiled %s (stack %lu code %lu) -> cached", engineName, stkLen, codeLen);
+    ConPrint("[GSC] compiled %s.gsc -> %lu bytes bytecode\n", engineName, codeLen);
+    return ok;
+}
+
 static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
 {
     if (type != 0x27 || !nameSL) return g_orig(type, nameSL, wait);
@@ -210,6 +268,11 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
     int n = _snprintf(path, sizeof(path) - 1, "%s\\%s", g_root, name);
     if (n <= 0 || n >= (int)sizeof(path) - 1) return g_orig(type, nameSL, wait);
     for (char* p = path; *p; ++p) if (*p == '/') *p = '\\';
+
+    // TeknoGSC: a .gsc source next to the pair (or without one) is compiled on first fetch and
+    // whenever it is newer than the cached pair; pack_gsc.py output is never overwritten by an
+    // older source.
+    TryHotCompile(path, name);
 
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE)
@@ -275,6 +338,7 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
         if (g_pendingStack) HeapFree(g_heap, 0, g_pendingStack);
         if (g_pendingCode)  HeapFree(g_heap, 0, g_pendingCode);
         g_pendingStack = stackBlob; g_pendingStackLen = size;
+        strncpy(g_pendingName, name, sizeof(g_pendingName) - 1); g_pendingName[sizeof(g_pendingName) - 1] = 0;
         g_pendingCode  = NULL;  g_pendingCodeLen  = 0;
         g_pendingHeader = NULL; g_pendingCodeOver = TRUE;
         strncpy(g_readyName, name, sizeof(g_readyName) - 1); g_readyName[sizeof(g_readyName) - 1] = 0;
@@ -283,6 +347,7 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
         if (code) HeapFree(g_heap, 0, code);
         if (g_builtCount < 32) { strncpy(g_built[g_builtCount].name, name, 95); g_built[g_builtCount].name[95] = 0; g_built[g_builtCount].hdr = nh; g_builtCount++; }
         Log("NEW script %s (stack %lu/%u, code %lu) -> code block %p", name, size, nh->len2 + 1, codeSize, cb);
+        ConPrint("[GSC] loaded %s (new script, %lu bytes)\n", name, codeSize);
         return nh;
     }
 
@@ -318,6 +383,7 @@ static void* __cdecl HookFindAsset(int type, int nameSL, int wait)
     if (g_pendingStack) HeapFree(g_heap, 0, g_pendingStack);
     if (g_pendingCode)  HeapFree(g_heap, 0, g_pendingCode);
     g_pendingStack = stackBlob; g_pendingStackLen = size;
+    strncpy(g_pendingName, name, sizeof(g_pendingName) - 1); g_pendingName[sizeof(g_pendingName) - 1] = 0;
     g_pendingCode  = code; g_pendingCodeLen = codeSize;
     g_pendingHeader = hdr; g_pendingCodeOver = codeOver;
     strncpy(g_readyName, name, sizeof(g_readyName) - 1); g_readyName[sizeof(g_readyName) - 1] = 0;
@@ -368,6 +434,7 @@ static void __cdecl ReadRawFileHook(void* rawfile, void* dst, int len)
                 VirtualProtect(codeDst, cap, op, &op);
                 h->fieldC = g_pendingCodeLen - 1;
                 Log("code patched in place: %lu bytes (slot %lu)", g_pendingCodeLen, cap);
+                ConPrint("[GSC] loaded %s (override, %lu bytes)\n", SafeName(g_pendingName), g_pendingCodeLen);
             }
             HeapFree(g_heap, 0, g_pendingCode); g_pendingCode = NULL; g_pendingCodeLen = 0;
             g_pendingHeader = NULL;
