@@ -14,7 +14,7 @@ static void __cdecl CopyHook(const unsigned char* stack, int size)
 {
     if (stack && size > 0 && size < 0x40000)
     {
-        char dir[MAX_PATH]; _snprintf(dir, sizeof(dir)-1, "C:\\Users\\evgen\\AppData\\Local\\Temp\\stk"); CreateDirectoryA(dir, NULL);
+        char dir[MAX_PATH]; GetTempPathA(sizeof(dir)-1, dir); strncat(dir, "gsc_stk", sizeof(dir)-strlen(dir)-1); CreateDirectoryA(dir, NULL);
         char p[MAX_PATH]; LONG k = InterlockedIncrement(&g_seq);
         extern char g_lastScriptName[];
         char nm[128]; strncpy(nm, g_lastScriptName, 127); nm[127] = 0;

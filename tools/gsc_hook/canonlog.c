@@ -31,7 +31,8 @@ static int __cdecl CanonHook(const char* name)
 
 void CanonDump(void)
 {
-    HANDLE h = CreateFileA("C:\\Users\\evgen\\AppData\\Local\\Temp\\canon_ids.txt", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    char p[MAX_PATH]; GetTempPathA(sizeof(p)-1, p); strncat(p, "canon_ids.txt", sizeof(p)-strlen(p)-1);
+    HANDLE h = CreateFileA(p, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return;
     char line[160]; DWORD w;
     LONG n = g_canN; if (n > 65536) n = 65536;
