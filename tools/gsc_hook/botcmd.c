@@ -19,6 +19,9 @@ static void InstallCheckTimeoutsHook(void);
 #define CLIENT_STRIDE 0x78688
 #define MAX_BOTS 64
 #define GSC_BUILTIN_TABLE 0x1BF84E4
+#define GSC_ID_SETRANK  364   // method, Tekno stub -> self setrank("botaction", ...)
+#define GSC_ID_SETARCHIVE 333   // function, Tekno stub -> setarchive("printconsole", s)
+static void __cdecl GscBotDispatch(void);
 #define GSC_METHOD_TABLE 0x1BF84E4   // methods live in the SAME table (A[363]=iprintlnbold handler proves it)
 
 // --- VM API (Ghidra: FUN_004de1b0 / 004dd9a0 / 004dd930 / 004ddb70 / 004ddd10 -> 004a6750) ---
@@ -137,6 +140,10 @@ static void __declspec(naked) SvBotUsercmdGate(void)
 }
 static void __cdecl SvBotUsercmdBody(void* client)
 {
+    // The engine rebuilds the GSC builtin table on every FastFile (re)load, which wipes our two
+    // dispatcher slots; re-assert them every frame (two compares when nothing changed).
+    { DWORD* m = (DWORD*)(0x1BD8BF8 + (0x8000 | GSC_ID_SETRANK) * 4); DWORD* f = (DWORD*)(GSC_BUILTIN_TABLE + GSC_ID_SETARCHIVE * 4);
+      if (*m != (DWORD)(void*)GscBotDispatch || *f != (DWORD)(void*)GscBotDispatch) { extern void BotCmd_Reassert(void); BotCmd_Reassert(); } }
     int num = (int)(((BYTE*)client - (BYTE*)SVS_CLIENTS) / CLIENT_STRIDE);
     if (num >= 0 && num < 64 && g_isBot[num])
     {
@@ -226,7 +233,15 @@ static void __cdecl GscBotDispatch(void)
     const char* op = Scr_GetString(0);
     if (g_logCalls < 400) g_logCalls++;
     Log("botcmd: op='%s' np=%d", op, np);
-    if (!_stricmp(op, "printconsole") && np >= 2) { Log("gsc: %s", Scr_GetString(1)); return; }
+    if (!_stricmp(op, "printconsole") && np >= 2)
+    {
+        // the message must be a string; "text" + int in GSC yields a non-string value and
+        // Scr_GetString would longjmp (kill the calling thread -> corrupted VM cursor -> crash)
+        int t1 = SCR_GET_TYPE(1);
+        if (t1 == 2 || t1 == 6) { if (g_logCalls < 4000) Log("gsc: %s", Scr_GetString(1)); }
+        else { if (g_logCalls < 4000) Log("gsc: <non-string msg type %d>", t1); }
+        return;
+    }
     if (!_stricmp(op, "fileexists") && np >= 2) { ((Scr_AddIntFn)0x4DE3A0)(0); return; }
     if (!_stricmp(op, "fileread")) { return; }
     int n = SelfNum();
@@ -256,9 +271,6 @@ static void __cdecl GscBotDispatch(void)
 // Method-call builtins live in the SAME table (ids overlap the function range; the VM distinguishes
 // by opcode 0x76 CallBuiltin vs 0x8C CallBuiltinMethod). "setrank" compiles to method id 364,
 // which Tekno emptied -> our dispatcher.
-#define GSC_ID_SETRANK  364   // method, Tekno stub -> self setrank("botaction", ...)
-#define GSC_ID_SETARCHIVE 333   // function, Tekno stub -> setarchive("printconsole", s)
-
 static void InstallBuiltins(void)
 {
     DWORD op;
@@ -284,7 +296,8 @@ void BotCmd_Reassert(void)
 {
     DWORD op;
     DWORD* targets[2] = { (DWORD*)(0x1BD8BF8 + (0x8000 | GSC_ID_SETRANK) * 4), (DWORD*)(GSC_BUILTIN_TABLE + GSC_ID_SETARCHIVE * 4) };
-    for (int k = 0; k < 2; k++) if (*targets[k] != (DWORD)(void*)GscBotDispatch) { VirtualProtect(targets[k], 4, PAGE_EXECUTE_READWRITE, &op); *targets[k] = (DWORD)(void*)GscBotDispatch; VirtualProtect(targets[k], 4, op, &op); Log("botcmd: re-asserted slot %d", k); }
+    for (int k = 0; k < 2; k++) if (*targets[k] != (DWORD)(void*)GscBotDispatch) { VirtualProtect(targets[k], 4, PAGE_EXECUTE_READWRITE, &op); Log("botcmd: re-asserted slot %d (was %08X)", k, *targets[k]); *targets[k] = (DWORD)(void*)GscBotDispatch; VirtualProtect(targets[k], 4, op, &op); }
+    Log("botcmd: slots now seTrank=%08X setarchive=%08X dispatch=%08X", *(DWORD*)(0x1BD8BF8 + (0x8000 | GSC_ID_SETRANK) * 4), *(DWORD*)(GSC_BUILTIN_TABLE + GSC_ID_SETARCHIVE * 4), (DWORD)(void*)GscBotDispatch);
 }
 
 // --- SV_CheckTimeouts (0x4EC300) -------------------------------------------------------------------
