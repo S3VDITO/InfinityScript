@@ -26,3 +26,8 @@ build_d3d9.bat -> taskkill iw5mp_server.exe + TeknoMW3_Server_Launcher.exe -> sl
 * Loader: id->path resolution via gsc-tool token table; replace-by-id; stack-overflow refusal; gsc_cache dvar; gsc_slotdump; .cache/ dir; entryhook.c at 0x49f613 (observation only: VM globals are (0,0,0,0) there; starting a GSC thread from C needs a VM slot id that only exists after the engine loads the script - not solved, not needed with the _tweakables entry).
 * Repo: github.com/S3VDITO/TeknoGSC (d3ea1d6, release v0.3.0). tools/gsc_hook here is synced from it.
 * Bots: still paused, not shipped.
+
+## Update: IS reverted; Bot Warfare shipped in TeknoGSC
+* InfinityScript array work REVERTED (ScriptArray read 0 elements: the child-record layout is decoded two different ways by the engine, and the object id from Script_GetEntRef was never confirmed to index 0x1D43B00). 13 NotImplementedException are back as they were. Verified engine facts for a future attempt: stack type 1 = object (kind 21 entity / 22 array / 19 struct at 0x1CFBB00+id*8+4); firstChild = u16 @ 0x1D43B00+id*4; child record 0x1D87B00+idx*16 {value@0, type@6, key=(u16@8<<8)|u8@7, +12 toward older, +14 toward newer}; canonical strings inline at [0x1CBB980]+id*12+4; key thresholds 0x4D991D.
+* Bot Warfare now ships in TeknoGSC (examples/bot_warfare, dist/custom_scripts/maps/mp/bots) through the _tweakables entry: mb::bw_init. All scripts compile+load, addtestclient works, 1 bot enters the world. Still crashes on the 2nd add_bot (0xDECA6) - bots_manage_fill stays 1.
+* The "lite bot" (script_model + waypoints + magicbullet/radiusdamage, no client slots) was a draft and is NOT shipped.
