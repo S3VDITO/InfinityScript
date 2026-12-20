@@ -162,6 +162,14 @@ adv_rideuav( var_0 )
 	var_8.type = "remote";
 	var_8 thread maps\mp\gametypes\_weapons::addmissiletosighttraces( var_0.team );
 	var_8 thread maps\mp\killstreaks\_remotemissile::handledamage();
+	// leave the drone BEFORE the missile takes the camera (stock missileeyes does not unlink
+	// the player itself; InfectedServer's RemoteMissile.cs does the same "player.Call(\"unlink\")" first)
+	var_0 unlink();
+	var_0 thermalvisionfofoverlayoff();
+	var_0 thermalvisionoff();
+	var_0 enableoffhandweapons();
+	var_0 enableweaponswitch();
+	var_0 disableweaponswitch();
 	maps\mp\killstreaks\_remotemissile::missileeyes( var_0, var_8 );
 	level.adv_predator_uav = undefined;
 	level.adv_predator_owner = undefined;
