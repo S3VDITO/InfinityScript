@@ -103,7 +103,7 @@ static DWORD WINAPI BotKeeperThread(LPVOID param)
             if (!g_isBot[i]) continue;
             BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
             int st = *(int*)cl;
-            if (st == 0) { g_isBot[i] = 0; continue; }          // dropped: forget it
+            if (st == 0 || st == 1) { g_isBot[i] = 0; continue; }   // dropped/zombie: forget it
             *(int*)(cl + 0x2146C) = now;
             *(int*)(cl + 0x21464) = now;
             *(int*)(cl + 0x21468) = now;
@@ -264,7 +264,8 @@ void BotPump(void)
         {
             if (!g_isBot[i] || g_botNeedsEnter[i] != 2) continue;
             BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
-            if (*(int*)cl != 3) { g_botNeedsEnter[i] = 0; continue; }
+            int st = *(int*)cl;
+            if (st != 3 && st != 2) { g_botNeedsEnter[i] = 0; continue; }
             InterlockedExchange(&g_botNeedsEnter[i], 1);
             const char* err = ((ClientBeginRawFn)SV_CLIENT_BEGIN)(i, *(unsigned short*)(cl + 0x41CA6));
             Log("addtestclient: ClientBegin bot %d -> err=%s state %d", i, err ? err : "(ok)", *(int*)cl);
@@ -275,6 +276,26 @@ void BotPump(void)
     // Population-based (not one-shot): kicked/dropped/map-changed bots are replaced.
     {
         int now = *(int*)SVS_TIME;
+        // map change / map_restart: svs.time jumps backwards.
+        //  - map_restart keeps the slots occupied (clients sit in CS_CONNECTED/"CNnC") ->
+        //    re-arm ClientBegin for every bot slot; the pump redoes Begin+EnterWorld.
+        //  - a real map change frees slots (state 0) -> the population logic reconnects.
+        { static int prevTime = 0;
+          if (now + 5000 < prevTime)
+          {
+              BYTE* cl2 = (BYTE*)SVS_CLIENTS;
+              int re = 0;
+              for (int i = 0; i < 64; i++)
+              {
+                  if (!g_isBot[i]) continue;
+                  int st2 = *(int*)(cl2 + (size_t)i * CLIENT_STRIDE);
+                  if (st2 != 0) { g_botNeedsEnter[i] = 2; re++; }
+                  else g_isBot[i] = 0;
+              }
+              g_lastSpawnTime = 0;
+              Log("addtestclient: map restart/change (svs.time %d -> %d), re-arming %d bots", prevTime, now, re);
+          }
+          prevTime = now; }
         if (now > AUTO_START_TIME && now - g_lastSpawnTime > AUTO_SPACING)
         {
             BYTE* clients = (BYTE*)SVS_CLIENTS;
