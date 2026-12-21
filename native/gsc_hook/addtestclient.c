@@ -178,10 +178,13 @@ typedef void (__cdecl *BotFrameRawFn)(void);
 // own connect validation -> "1004 Invalid challenge"; the manual path bypasses it entirely).
 // Prepare a free slot exactly like a connect would: userinfo, Netchan (NA_BOT), rate/snaps,
 // name, state=CS_CONFIGURING. ClientBegin + EnterWorld are deferred to the pump (game thread).
-static void PrepSlot(int slot, int n)
+static void DoManualConnect(int slot)
 {
     BYTE* clients = (BYTE*)SVS_CLIENTS;
+    int maxc = *(int*)SVS_MAXCLIENTS; if (maxc < 1 || maxc > 64) maxc = 18;
     BYTE* cl = clients + (size_t)slot * CLIENT_STRIDE;
+    if (*(int*)(cl + CL_STATE) != 0) return;   // taken meanwhile
+    int n = ++g_testClientCounter;
 
     char userinfo[1024];
     BuildUserinfo(userinfo, sizeof(userinfo), n);
@@ -222,14 +225,8 @@ static void PrepSlot(int slot, int n)
 
     g_isBot[slot] = 1;
     g_botNeedsEnter[slot] = 2;   // 2 = SV_ClientBegin pending, then 1 = EnterWorld pending
-    Log("addtestclient: prep slot %d as bot%d -> state 3 (ClientBegin deferred)", slot, n);
-}
-
-static void DoManualConnect(int slot)
-{
-    int n = ++g_testClientCounter;
-    PrepSlot(slot, n);
     g_returnSlot = slot;
+    Log("addtestclient: manual connect slot %d as bot%d -> state 3 (ClientBegin deferred)", slot, n);
 }
 
 // Auto test clients: the dll itself connects AUTO_BOTS clients once the server is running
@@ -292,18 +289,11 @@ void BotPump(void)
               {
                   if (!g_isBot[i]) continue;
                   int st2 = *(int*)(cl2 + (size_t)i * CLIENT_STRIDE);
-                  if (st2 != 0)
-                  {
-                      // full re-prep: a state-2 slot ("CNnC") ticked by the engine breaks the
-                      // game thread (lag); a fresh prep mirrors a clean connect instead.
-                      PrepSlot(i, ++g_testClientCounter);
-                      g_botNeedsEnter[i] = 2;
-                      re++;
-                  }
+                  if (st2 != 0) { g_botNeedsEnter[i] = 2; re++; }
                   else g_isBot[i] = 0;
               }
               g_lastSpawnTime = 0;
-              Log("addtestclient: map restart/change (svs.time %d -> %d), re-prepped %d bots", prevTime, now, re);
+              Log("addtestclient: map restart/change (svs.time %d -> %d), re-arming %d bots", prevTime, now, re);
           }
           prevTime = now; }
         if (now > AUTO_START_TIME && now - g_lastSpawnTime > AUTO_SPACING)
