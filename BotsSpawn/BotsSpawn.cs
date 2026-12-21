@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
-using System.Runtime.InteropServices;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 using InfinityScript;
 using static InfinityScript.ThreadScript;
@@ -19,21 +19,35 @@ namespace BotsSpawn
         public static extern void SetActive(int clientNum, int active);
     }
 
+    // usercmd buttons (botcmd.c defines)
+    public static class Btn
+    {
+        public const int Attack = 0x1;
+        public const int Frag = 0x2;
+        public const int Reload = 0x8;
+        public const int Sprint = 0x20;
+        public const int GoStand = 0x10000;
+    }
+
     public class BotState
     {
         public Entity Ent;
         public bool Active;
+        public List<int> Path = new List<int>();   // waypoint indices to follow
+        public int StrafeDir = 1;                  // combat strafe side
+        public int StrafeUntil;                    // Environment.TickCount flip time
+        public int LastReload;                     // ms
+        public int LastGrenade;
+        public int SkillJitter;                    // per-bot aim error seed
     }
 
-    // Auto-join + brain: bots (client slots 0-9) join a team via menuresponse and then hunt
-    // the nearest non-bot player (aim + shoot + run at them). No GSC arrays involved: all
-    // state is plain C#.
     public class BotsSpawn : BaseScript
     {
         static readonly List<BotState> Bots = new List<BotState>();
         static readonly List<Entity> Humans = new List<Entity>();
         const float AimErrorDeg = 6f;
         const float FireDist = 5000f;
+        const float NodeArriveDist = 80f;
 
         public BotsSpawn()
         {
@@ -46,7 +60,7 @@ namespace BotsSpawn
         {
             if (player.Name != null && player.Name.StartsWith("bot"))
             {
-                lock (Bots) Bots.Add(new BotState { Ent = player, Active = false });
+                lock (Bots) Bots.Add(new BotState { Ent = player });
             }
             else
             {
@@ -62,59 +76,12 @@ namespace BotsSpawn
 
         private static void StartBrain()
         {
+            // waypoints: src_backup holds the wps files (loaded once)
+            string root = @"C:\Games\Call of Duty - Modern Warfare 3\custom_scripts\src_backup";
+            string wps = System.IO.Path.Combine(root, @"maps_mp\mp_dome\wps_dome.gsc");
+            if (!BotWaypoints.Load(wps))
+                BotWaypoints.Load(@"maps_mp\mp_dome\wps_dome.gsc");
             Thread(BotBrain());
-        }
-
-        private static IEnumerator BotBrain()
-        {
-            for (;;)
-            {
-                yield return Wait(0.05f);
-
-                List<BotState> bots; List<Entity> humans;
-                lock (Bots) bots = new List<BotState>(Bots);
-                lock (Humans) humans = new List<Entity>(Humans);
-
-                foreach (var b in bots)
-                {
-                    if (b.Active && !IsAlive(b.Ent))
-                    {
-                        BotBridge.SetActive(b.Ent.EntRef, 0);
-                        b.Active = false;
-                    }
-                    if (!b.Active || !IsAlive(b.Ent))
-                        continue;
-
-                    Entity target = NearestHuman(b.Ent, humans);
-                    if (target == null)
-                    {
-                        BotBridge.SetInput(b.Ent.EntRef, 0, 0, 0, 0, 0);
-                        continue;
-                    }
-
-                    Vector3 from = b.Ent.Origin; from.Z += 40;
-                    Vector3 to = target.Origin; to.Z += 40;
-                    float dx = to.X - from.X, dy = to.Y - from.Y, dz = to.Z - from.Z;
-                    float planar = (float)Math.Sqrt(dx * dx + dy * dy);
-                    float dist = (float)Math.Sqrt(planar * planar + dz * dz);
-
-                    // IW/GSC convention: forward = (cos(p)*cos(y), cos(p)*sin(y), -sin(p))
-                    float yaw = (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI);
-                    float pitch = (float)(-Math.Asin(dz / Math.Max(dist, 1f)) * 180.0 / Math.PI);
-
-                    // current view -> aim error
-                    Vector3 cur = b.Ent.Angles;
-                    float yawErr = Norm180(yaw - cur.Y);
-                    float pitchErr = Norm180(pitch - cur.X);
-
-                    int buttons = 0;
-                    if (Math.Abs(yawErr) < AimErrorDeg && Math.Abs(pitchErr) < AimErrorDeg && dist < FireDist)
-                        buttons = 1;   // fire
-
-                    int fwd = planar > 100 ? 127 : 0;
-                    BotBridge.SetInput(b.Ent.EntRef, buttons, (int)pitch, (int)yaw, fwd, 0);
-                }
-            }
         }
 
         private static bool IsAlive(Entity e)
@@ -123,23 +90,28 @@ namespace BotsSpawn
             {
                 if (e == null || !e.IsPlayer) return false;
                 Vector3 o = e.Origin;
-                return o.X != 0 || o.Y != 0 || o.Z != 0;   // zero origin = not in world yet
+                return o.X != 0 || o.Y != 0 || o.Z != 0;
             }
             catch { return false; }
         }
 
         private static Entity NearestHuman(Entity from, List<Entity> humans)
         {
-            Entity best = null; float bestD = float.MaxValue;
+            Entity best = null; float bd = float.MaxValue;
             foreach (var h in humans)
             {
                 if (!IsAlive(h)) continue;
                 Vector3 a = from.Origin, b = h.Origin;
-                float dx = a.X - b.X, dy = a.Y - b.Y;
-                float d = dx * dx + dy * dy;
-                if (d < bestD) { bestD = d; best = h; }
+                float d = Dist2(a, b);
+                if (d < bd) { bd = d; best = h; }
             }
             return best;
+        }
+
+        private static float Dist2(Vector3 a, Vector3 b)
+        {
+            float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+            return dx * dx + dy * dy + dz * dz;
         }
 
         private static float Norm180(float a)
@@ -147,6 +119,138 @@ namespace BotsSpawn
             while (a > 180f) a -= 360f;
             while (a < -180f) a += 360f;
             return a;
+        }
+
+        private static Vector3 Eye(Entity e)
+        {
+            Vector3 o = e.Origin;
+            o.Z += 40;
+            return o;
+        }
+
+        // Build/repair a roam path: from the bot's nearest node to a random far node.
+        private static void NewRoamPath(BotState b)
+        {
+            if (!BotWaypoints.Loaded) { b.Path = new List<int>(); return; }
+            Vector3 o = b.Ent.Origin;
+            int from = BotWaypoints.Nearest(o.X, o.Y, o.Z);
+            int to = BotWaypoints.Random != null ? 0 : 0;
+            to = BotWaypoints.RandomNode(from);
+            b.Path = BotWaypoints.Path(from, to);
+            b.Path.Insert(0, from);
+        }
+
+        // Aim angles (degrees) from eye position to a world point. IW convention:
+        // forward = (cos(p)*cos(y), cos(p)*sin(y), -sin(p)).
+        private static void AimAt(Vector3 from, Vector3 to, out int pitch, out int yaw)
+        {
+            float dx = to.X - from.X, dy = to.Y - from.Y, dz = to.Z - from.Z;
+            float planar = (float)Math.Sqrt(dx * dx + dy * dy);
+            float yw = (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI);
+            float pw = (float)(-Math.Atan2(dz, planar) * 180.0 / Math.PI);
+            pitch = (int)pw;
+            yaw = (int)yw;
+        }
+
+        private static IEnumerator BotBrain()
+        {
+            var rnd = new Random();
+            for (;;)
+            {
+                yield return Wait(0.05f);
+
+                List<BotState> bots; List<Entity> humans;
+                lock (Bots) bots = new List<BotState>(Bots);
+                lock (Humans) humans = new List<Entity>(Humans);
+                int now = Environment.TickCount;
+
+                foreach (var b in bots)
+                {
+                    if (!IsAlive(b.Ent))
+                    {
+                        if (b.Active) { BotBridge.SetActive(b.Ent.EntRef, 0); b.Active = false; b.Path = new List<int>(); }
+                        continue;
+                    }
+                    if (!b.Active) { BotBridge.SetActive(b.Ent.EntRef, 1); b.Active = true; }
+
+                    Entity enemy = NearestHuman(b.Ent, humans);
+                    bool combat = enemy != null;
+                    float dist = combat ? (float)Math.Sqrt(Dist2(Eye(b.Ent), Eye(enemy))) : float.MaxValue;
+
+                    int buttons = 0, fwd = 0, pit = 0, yw = 0;
+
+                    if (combat && dist < FireDist)
+                    {
+                        // --- COMBAT: face the enemy, fire when aligned, strafe, keep distance
+                        Vector3 eye = Eye(b.Ent);
+                        Vector3 tgt = Eye(enemy);
+                        AimAt(eye, tgt, out pit, out yw);
+
+                        // skill jitter
+                        yw += rnd.Next(-b.SkillJitter, b.SkillJitter + 1);
+                        pit += rnd.Next(-b.SkillJitter, b.SkillJitter + 1);
+
+                        if (now > b.StrafeUntil)
+                        {
+                            b.StrafeDir = rnd.Next(2) == 0 ? 1 : -1;
+                            b.StrafeUntil = now + 700 + rnd.Next(900);
+                        }
+                        fwd = dist > 1500 ? 90 : 0;
+
+                        float yawErr = Math.Abs(Norm180(yw - (int)b.Ent.Angles.Y));
+                        if (yawErr < AimErrorDeg && dist < FireDist) buttons |= Btn.Attack;
+
+                        // frag when far-ish, occasionally
+                        if (dist > 500 && dist < 2000 && now - b.LastGrenade > 8000 && rnd.Next(100) < 3)
+                        {
+                            buttons |= Btn.Frag;
+                            b.LastGrenade = now;
+                        }
+                        // reload pulse after combat stretches
+                        if (now - b.LastReload > 6000) { buttons |= Btn.Reload; b.LastReload = now; }
+                    }
+                    else if (BotWaypoints.Loaded)
+                    {
+                        // --- ROAM: follow waypoints toward/past the map
+                        if (b.Path == null || b.Path.Count == 0)
+                        {
+                            NewRoamPath(b);
+                        }
+
+                        int node = b.Path.Count > 0 ? b.Path[0] : -1;
+                        if (node >= 0 && node < BotWaypoints.Nodes.Count)
+                        {
+                            Wp w = BotWaypoints.Nodes[node];
+                            Vector3 tgt = new Vector3 { X = w.X, Y = w.Y, Z = w.Z + 40 };
+                            AimAt(Eye(b.Ent), tgt, out pit, out yw);
+
+                            float dx = w.X - b.Ent.Origin.X, dy = w.Y - b.Ent.Origin.Y;
+                            float planar = (float)Math.Sqrt(dx * dx + dy * dy);
+                            if (planar < NodeArriveDist) b.Path.RemoveAt(0);
+
+                            fwd = 127;
+                            if (planar > 400) buttons |= Btn.Sprint;
+
+                            // hunt: if an enemy exists, bias path goal toward them (rebuild rarely)
+                            if (enemy != null && rnd.Next(200) == 0) b.Path = new List<int>();
+                        }
+                    }
+
+                    BotBridge.SetInput(b.Ent.EntRef, buttons, pit, yw, fwd, 0);
+                }
+            }
+        }
+    }
+
+    public static partial class BotWaypoints
+    {
+        public static Random Random = new Random();
+        public static int RandomNode(int notThis)
+        {
+            if (Nodes.Count == 0) return 0;
+            int n = Random.Next(Nodes.Count);
+            if (n == notThis && Nodes.Count > 1) n = (n + 1 + Random.Next(Nodes.Count - 1)) % Nodes.Count;
+            return n;
         }
     }
 }
