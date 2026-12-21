@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 using InfinityScript;
+using ISLogger = InfinityScript.Log;
 using static InfinityScript.ThreadScript;
 
 namespace BotsSpawn
@@ -58,6 +59,7 @@ namespace BotsSpawn
 
         private void OnPlayerConnected(Entity player)
         {
+            ISLogger.Info("BOTSPAWN: connected name='{0}' entRef={1}", player.Name, player.EntRef);
             if (player.Name != null && player.Name.StartsWith("bot"))
             {
                 lock (Bots) Bots.Add(new BotState { Ent = player });
@@ -74,14 +76,12 @@ namespace BotsSpawn
             lock (Humans) Humans.RemoveAll(h => h.EntRef == player.EntRef);
         }
 
+        // The C# brain (BotBrain/BotWaypoints) is kept as the reference implementation but is
+        // DISABLED at runtime: its 20Hz loop issues ~2000 GI calls/sec through mono 2.10 and
+        // lags the whole server. The input-driving brain now lives natively in d3d9.dll
+        // (reads gentities directly). This assembly only handles menuresponse on connects.
         private static void StartBrain()
         {
-            // waypoints: src_backup holds the wps files (loaded once)
-            string root = @"C:\Games\Call of Duty - Modern Warfare 3\custom_scripts\src_backup";
-            string wps = System.IO.Path.Combine(root, @"maps_mp\mp_dome\wps_dome.gsc");
-            if (!BotWaypoints.Load(wps))
-                BotWaypoints.Load(@"maps_mp\mp_dome\wps_dome.gsc");
-            Thread(BotBrain());
         }
 
         private static bool IsAlive(Entity e)
@@ -166,6 +166,10 @@ namespace BotsSpawn
 
                 foreach (var b in bots)
                 {
+                    if (b.Ent.EntRef == 0)
+                    {
+                        try { Vector3 o = b.Ent.Origin; ISLogger.Info("BOTORIGIN: {0},{1},{2}", o.X, o.Y, o.Z); } catch { }
+                    }
                     if (!IsAlive(b.Ent))
                     {
                         if (b.Active) { BotBridge.SetActive(b.Ent.EntRef, 0); b.Active = false; b.Path = new List<int>(); }
