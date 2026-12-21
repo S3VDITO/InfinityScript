@@ -107,6 +107,11 @@ static DWORD WINAPI BotKeeperThread(LPVOID param)
             *(int*)(cl + 0x2146C) = now;
             *(int*)(cl + 0x21464) = now;
             *(int*)(cl + 0x21468) = now;
+            // reliable command overflow fix (master131's ResetReliableCmd, offsets identical
+            // in 1.4.382 - FUN_004EB0B0: sendSeq +0x20E70, ackSeq +0x20E74, kick at diff 0x81):
+            // bots never ACK, so keep ackSeq == sendSeq -> pending reliable commands are
+            // discarded instead of accumulating to the overflow kick.
+            *(int*)(cl + 0x20E74) = *(int*)(cl + 0x20E70);
         }
     }
     return 0;
@@ -266,23 +271,28 @@ void BotPump(void)
         }
     }
 
-    // auto test clients: keep AUTO_BOTS slots connected, one new connect per second
-    if (g_autoSpawned < AUTO_BOTS)
+    // auto test clients: maintain AUTO_BOTS connected slots, one new connect per second.
+    // Population-based (not one-shot): kicked/dropped/map-changed bots are replaced.
     {
         int now = *(int*)SVS_TIME;
         if (now > AUTO_START_TIME && now - g_lastSpawnTime > AUTO_SPACING)
         {
             BYTE* clients = (BYTE*)SVS_CLIENTS;
             int maxc = *(int*)SVS_MAXCLIENTS; if (maxc < 1 || maxc > 64) maxc = 18;
+            int liveBots = 0;
             for (int i = 0; i < maxc; i++)
+                if (g_isBot[i] && *(int*)(clients + (size_t)i * CLIENT_STRIDE) != 0) liveBots++;
+            if (liveBots < AUTO_BOTS)
             {
-                BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
-                if (*(int*)(cl + CL_STATE) != 0) continue;      // CS_FREE only
-                g_lastSpawnTime = now;
-                g_autoSpawned++;
-                Log("addtestclient: auto test client %d/%d (svs.time %d)", g_autoSpawned, AUTO_BOTS, now);
-                DoManualConnect(i);
-                break;
+                for (int i = 0; i < maxc; i++)
+                {
+                    BYTE* cl = clients + (size_t)i * CLIENT_STRIDE;
+                    if (*(int*)(cl + CL_STATE) != 0) continue;      // CS_FREE only
+                    g_lastSpawnTime = now;
+                    Log("addtestclient: auto test client %d (live %d/%d, svs.time %d)", ++g_autoSpawned, liveBots + 1, AUTO_BOTS, now);
+                    DoManualConnect(i);
+                    break;
+                }
             }
         }
     }
