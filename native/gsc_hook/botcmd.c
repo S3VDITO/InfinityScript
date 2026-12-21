@@ -348,28 +348,3 @@ static void InstallCheckTimeoutsHook(void)
     VirtualProtect(fn, PROLOGUE, op, &op);
     Log("botcmd: SV_CheckTimeouts hook installed (bots never time out)");
 }
-
-// --- IS bridge: InfinityScript (managed) drives bot inputs through these exports. ----------
-// Bot_SetInput(clientNum, buttons, pitch, yaw, forward, right): fill the per-bot command
-// block consumed by SV_BotUsercmd this frame. Bot_SetActive toggles injection per slot.
-__declspec(dllexport) void __cdecl Bot_SetInput(int clientNum, int buttons, int pitch, int yaw, int forward, int right)
-{
-    if (clientNum < 0 || clientNum >= MAX_BOTS) return;
-    BotCmd* c = &g_cmd[clientNum];
-    c->buttons = buttons;
-    c->pitch = pitch;
-    c->yaw = yaw;
-    c->forward = forward;
-    c->right = right;
-}
-
-__declspec(dllexport) void __cdecl Bot_SetActive(int clientNum, int active)
-{
-    if (clientNum < 0 || clientNum >= MAX_BOTS) return;
-    g_cmd[clientNum].active = active ? 1 : 0;
-}
-
-__declspec(dllexport) int __cdecl Bot_IsActive(int clientNum)
-{
-    return (clientNum >= 0 && clientNum < MAX_BOTS) ? g_cmd[clientNum].active : 0;
-}
