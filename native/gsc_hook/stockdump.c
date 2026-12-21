@@ -1,51 +1,72 @@
 // stockdump.c - dump every stock script's STACK (the string/constant table the engine's linker
-// walks) as it is streamed in by DB_ReadRawFile (FUN_004589D0(rawfile*, dst, len)). Written to
-// <root>/_stock/<n>.stack; the file name is a running counter, the script name is resolved later
-// from the rawfile's name field (rawfile[0]) when needed. These stacks carry the engine's real
-// canonical ids for far-call targets, which is what gsc-tool cannot know.
+// walks) under its engine name, so gsc_hook can learn the real canonical ids of far-call targets.
+//
+// Flow in the engine: Scr_LoadScript 0x4D7080 -> 0x4D6F30 -> DB_FindXAssetHeader + DB_ReadRawFile
+// (0x4589D0(rawfile*, dst, len): streams the whole stack into dst) -> Scr_LoadScriptFromFile
+// (0x4D6B10(..., stackBuf, count, nameId): links it). We capture (dst, len) in the first hook and
+// name it in the second (nameId -> DAT_01cbb980 entry, the "%s" the engine prints "%s.gsc" with).
 #include <windows.h>
 #include <stdio.h>
 #include "hook_core.h"
 
-#define DB_READ_RAW 0x4589D0
+#define DB_READ_RAW        0x4589D0
+#define SCR_LOAD_FROM_FILE 0x4D6B10
 typedef void (__cdecl *ReadRawFn)(void* rawfile, void* dst, int len);
-static BYTE g_stub[32];
-static LONG g_n = 0;
+typedef void (__cdecl *LoadFromFileFn)(int a, int b, int c, int stackBuf, int count, int nameId);
+static BYTE g_stubRead[32], g_stubLoad[32];
+static BYTE* g_lastBuf = NULL; static DWORD g_lastLen = 0; static LONG g_n = 0;
 
 static void __cdecl ReadRawHook(void* rawfile, void* dst, int len)
 {
-    ((ReadRawFn)g_stub)(rawfile, dst, len);
-    if (!dst || len <= 0 || len > 0x40000) return;
-    const char* nm = rawfile ? *(const char**)rawfile : NULL;   // rawfile->name
-    if (!nm || !nm[0] || _strnicmp(nm, "maps/", 5) == 0 || strstr(nm, "/bots/")) { /* stock scripts only: names are canonical ids ("366") or "maps/..." */ }
+    ((ReadRawFn)g_stubRead)(rawfile, dst, len);
+    // only the script-stack reads: the walker's buffer (DAT_01f3e3f8) is the destination
+    {
+        static LONG k = 0;
+        if (InterlockedIncrement(&k) < 400) Log("rawread: rawfile=%p dst=%p len=%d walker=%p", rawfile, dst, len, *(void**)0x1F3E3F8);
+    }
+    if (dst && len > 0 && len < 0x40000 && dst == *(void**)0x1F3E3F8) { g_lastBuf = (BYTE*)dst; g_lastLen = (DWORD)len; }
+}
+
+static void __cdecl LoadFromFileHook(int a, int b, int c, int stackBuf, int count, int nameId)
+{
+    ((LoadFromFileFn)g_stubLoad)(a, b, c, stackBuf, count, nameId);
     __try
     {
+        // The stack lives in the walker's buffer DAT_01f3e3f8 (not param_4); its length is whatever
+        // DB_ReadRawFile streamed last (the stack is read right before this call).
+        BYTE* buf = *(BYTE**)0x1F3E3F8;
+        if (!buf || !g_lastLen) return;
+        char* base = *(char**)0x1CBB980;
+        const char* nm = base ? (const char*)(base + 4 + (size_t)nameId * 12) : NULL;
+        if (!nm || !nm[0]) return;
         char root[MAX_PATH]; _snprintf(root, sizeof(root) - 1, "%s\\_stock\\", g_root); root[sizeof(root)-1] = 0;
         CreateDirectoryA(root, NULL);
-        char full[MAX_PATH];
-        if (nm && nm[0]) _snprintf(full, sizeof(full) - 1, "%s%s.stack", root, nm); else _snprintf(full, sizeof(full) - 1, "%s_%ld.stack", root, InterlockedIncrement(&g_n));
-        full[sizeof(full)-1] = 0;
-        for (char* q = full + strlen(root); *q; q++) if (*q == '/' || *q == '\\') { *q = 0; CreateDirectoryA(full, NULL); *q = '\\'; }
+        char full[MAX_PATH]; _snprintf(full, sizeof(full) - 1, "%s%s.stack", root, nm); full[sizeof(full)-1] = 0;
+        if (GetFileAttributesA(full) != INVALID_FILE_ATTRIBUTES) return;
         HANDLE h = CreateFileA(full, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
         if (h == INVALID_HANDLE_VALUE) return;
-        DWORD w; WriteFile(h, dst, (DWORD)len, &w, NULL); CloseHandle(h);
-        if (InterlockedIncrement(&g_n) < 500) Log("stock dump: %s (%d)", nm ? nm : "?", len);
+        DWORD w; WriteFile(h, buf, g_lastLen, &w, NULL); CloseHandle(h);
+        if (InterlockedIncrement(&g_n) < 600) Log("stock dump: %s (%lu) count=%d", nm, g_lastLen, count);
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) { }
+    __except (EXCEPTION_EXECUTE_HANDLER) { Log("stock dump: exception (nameId=%d)", nameId); }
+}
+
+static void HookAt(BYTE* fn, int prologue, void* target, BYTE* stub)
+{
+    memcpy(stub, fn, prologue);
+    stub[prologue] = 0xE9;
+    *(LONG*)(stub + prologue + 1) = (LONG)((LONG_PTR)(fn + prologue) - (LONG_PTR)(stub + prologue + 5));
+    DWORD op; VirtualProtect(stub, 32, PAGE_EXECUTE_READWRITE, &op);
+    VirtualProtect(fn, prologue, PAGE_EXECUTE_READWRITE, &op);
+    fn[0] = 0xE9;
+    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)target - (LONG_PTR)(fn + 5));
+    memset(fn + 5, 0x90, prologue - 5);
+    VirtualProtect(fn, prologue, op, &op);
 }
 
 void InstallStockDump(void)
 {
-    BYTE* fn = (BYTE*)DB_READ_RAW;
-    static const int PROLOGUE = 6;   // 83 EC 3C | 53 56 57  (next is a 5-byte push: keep it whole)
-    memcpy(g_stub, fn, PROLOGUE);
-    g_stub[PROLOGUE] = 0xE9;
-    *(LONG*)(g_stub + PROLOGUE + 1) = (LONG)((LONG_PTR)(fn + PROLOGUE) - (LONG_PTR)(g_stub + PROLOGUE + 5));
-    DWORD op; VirtualProtect(g_stub, sizeof(g_stub), PAGE_EXECUTE_READWRITE, &op);
-    VirtualProtect(fn, PROLOGUE, PAGE_EXECUTE_READWRITE, &op);
-    fn[0] = 0xE9;
-    *(LONG*)(fn + 1) = (LONG)((LONG_PTR)(void*)ReadRawHook - (LONG_PTR)(fn + 5));
-    *(fn + 5) = 0x90;
-    VirtualProtect(fn, PROLOGUE, op, &op);
-    Log("stockdump: hooked DB_ReadRawFile");
+    HookAt((BYTE*)DB_READ_RAW, 6, (void*)ReadRawHook, g_stubRead);          // 83 EC 3C | 53 56 57
+    HookAt((BYTE*)SCR_LOAD_FROM_FILE, 11, (void*)LoadFromFileHook, g_stubLoad); // 83 EC 10 | 8B 4C 24 20 | 8B 54 24 28
+    Log("stockdump: hooked DB_ReadRawFile + Scr_LoadScriptFromFile");
 }

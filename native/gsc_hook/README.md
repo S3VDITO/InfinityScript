@@ -1,62 +1,73 @@
-# GSC Loader for TeknoMW3 (InfinityScript)
+# GSC Loader for TeknoMW3 (synced from TeknoGSC)
 
-Loads **custom compiled GSC scripts** into the IW5 script VM. Any stock script can
-be overridden by dropping a compiled copy under `custom_scripts/<engine-name>`.
+This folder is a **synced copy** of the loader sources from
+[S3VDITO/TeknoGSC](https://github.com/S3VDITO/TeknoGSC) (`loader/`, commit `37a2706`,
+"feat: ship Bot Warfare"). TeknoGSC is the single source of truth - edit there,
+re-sync here. Do not develop in this copy.
 
-## Status: WORKING (verified on a live TeknoMW3 2.8.1.3 server)
-
-A custom `maps/mp/gametypes/dm.gsc` with `givekillstreak()` on spawn was compiled
-with gsc-tool, loaded through the loader and executed by the engine: players
-receive UAV / Predator / Airstrike on spawn.
-
-## Deploy
-
-```
-<server>\d3d9.dll                                        (early-load proxy, see below)
-<server>\custom_scripts\maps\mp\gametypes\dm             (stack map)
-<server>\custom_scripts\maps\mp\gametypes\dm.code        (bytecode)
-```
-
-`gsc_hook.log` next to the exe lists every script fetch and every override.
-
-## Workflow
-
-1. Write / edit `foo.gsc` (start from a decompile of the stock script).
-2. `gsc-tool.exe -m comp -g iw5 -s pc -w <custom_scripts> foo.gsc`  -> `compiled/iw5/foo.gscbin`
-3. `python tools\gsc_hook\pack_gsc.py compiled\iw5\foo.gscbin maps\mp\gametypes\foo`
-4. Restart the server.
-
-Both files must fit the stock slots (stack <= stock stack, code <= stock code);
-the log prints `stock len=... len2=...` and refuses otherwise.
-
-## Architecture
+## What d3d9.dll does (production build of these sources)
 
 `iw5mp_server.exe` imports `Direct3DCreate9` from `d3d9.dll` (never called in
-dedicated mode). Placing our `d3d9.dll` next to the exe makes Windows load it
-**before the engine's entry point** - the only moment that precedes the first
-script load. Mono (and InfinityScript) only starts after the first map, so a
-C#-side hook is always too late, and a managed reverse-P/Invoke stub is unsafe
-anyway (the engine's VM thread is not attached to the Mono domain -> msvcrt AV).
-The hot path is 100% native C.
+dedicated mode), so dropping our `d3d9.dll` next to the exe loads it before the
+engine entry point - the only moment before the first script load (Mono /
+InfinityScript only starts after the first map; a managed reverse-P/Invoke stub
+on the engine VM thread is unsafe).
 
-Three call sites inside the engine's script deserializer (`0x4DE8D0`) are detoured:
+* **Script loading**: detours `DB_FindXAssetHeader` (call site `0x4DE8DE`),
+  `DB_AssetLoading` (`0x4DE8E8`) and `DB_ReadRawFile` (`0x4DE92B`);
+  hot-compiles `custom_scripts\<name>.gsc` in-process via the embedded
+  xensik gsc-tool (`hotload.cpp` + `third_party/gsc-tool`), caches pairs in
+  `custom_scripts\.cache\`, resolves stock token ids to paths, replaces
+  stock scripts by id.
+* **Entry point**: stock `maps/mp/gametypes/_tweakables.gsc` (loaded by id 29 on
+  every map) is replaced as a NEW script with `thread maps\mp\_tekno_entry::start();`
+  appended to `init()` - no gametype/map overrides needed.
+* **Bots**: `addtestclient()` GSC builtin restored. TeknoMW3 emptied it twice:
+  the `TeknoMW3S.dll` export `GI_AddTestClient` is `xor eax,eax; ret`, and the
+  engine builtin table (id **331**, table `0x1BF84E4`) points at an empty stub
+  (`0x47B700` = bare `ret`; verified against the live `iw5mp_server.exe`).
+  `addtestclient.c` installs a real handler: prepares a free client slot like a
+  connect (userinfo, `Netchan_Setup` `0x4D1AF0` with NA_BOT, rate/snaps),
+  then **defers** `SV_ClientBegin` (`0x477CA0`) / `SV_ClientEnterWorld`
+  (`0x4E6E10`) to the `SV_BotUsercmd` hook (`0x4EC5F0`, client passed in EDI
+  via a naked gate) - both run on the game thread outside any VM call, because
+  calling them inside the VM re-enters GSC and corrupts the VM frame.
+  A keeper thread refreshes bot clocks (bots never send packets).
+* **Bot input**: Bot Warfare's Plutonium builtins (`botaction`, `botmovement`,
+  `botstop`, `botangles`, ...) are routed through the emptied stock slots
+  `setrank` (method, id 364) and `setarchive` (function, id 333) by
+  `botcmd.c`; `SV_BotUsercmd` then builds the usercmd from that block.
+  `botcmd.c` reads VM stack types directly (`int=6`, `float=5`) - `Scr_GetType`
+  longjmps on the self slot of method calls and killed the calling thread.
+* Diagnostics: console mirror (`conlog.c`), crash catcher (`crashcatch.c`),
+  string/case/canon dumps, `SV_CheckTimeouts` skip for bots.
 
-| Call site | Engine function | Role |
-|-----------|-----------------|------|
-| `0x4DE8DE` | `DB_FindXAssetHeader` (0x455860) | asset lookup; parks an override if `custom_scripts\<name>` exists |
-| `0x4DE92B` | `DB_ReadRawFile` (0x4589D0) | produces the stack map; we overwrite the destination with ours, then patch the bytecode in place |
+## Build
 
-Asset header layout (observed live): `+0 SL id`, `+4 compressed stack len`,
-`+8 stack len (ReadRaw reads len2+1)`, `+0xC code len`, `+0x10 asset base`,
-`+0x14 end of compressed stack = bytecode start (leading OP_End marker)`.
-The VM executes the bytecode straight from that region; the engine owns the
-header at all times. Addresses are absolute VAs - the image has no relocation
-table (base 0x400000). Opcode table matches gsc-tool's `iw5_pc` (verified from
-the VM jump table at 0x4E1134).
-
-## Build (MSVC x86)
+Not buildable from this folder alone: `hotload.cpp` links against the
+xsk-gsc static libs. Build in the TeknoGSC repo:
 
 ```
-native\gsc_hook\build_d3d9.bat     -> d3d9.dll     (production)
-native\gsc_hook\build.bat          -> gsc_hook.dll (late fallback used by GscLoader.Install)
+git clone https://github.com/S3VDITO/TeknoGSC
+cd TeknoGSC\loader
+build.bat        # downloads premake5, builds third_party\gsc-tool, links ..\dist\d3d9.dll
 ```
+
+Requires Visual Studio 2022/2026 with the x86 C++ toolset. Result:
+`dist\d3d9.dll` (~1.9 MB, statically linked compiler) - copy next to
+`iw5mp_server.exe`.
+
+## Status
+
+* Killstreak/HUD overrides through the entry point: **working** (verified live).
+* Bots: `addtestclient()` works, 1 bot reaches CS_ACTIVE and `connected()`.
+  **Open**: the 2nd `add_bot` crashes the VM cursor (`0xDECA6`, garbage ESI,
+  empty VM stack). Next step (from the InfinityScript `native/bot_warfare`
+  SESSION_STATE): DLL-side per-thread-start log (`FUN_004E1480`, arg `param_2`)
+  to find the bad start position.
+
+## Legacy files (kept for history, unused)
+
+* `gsc_hook.c` - the original `Install()`-style DLL loaded by hand (superseded
+  by the d3d9 early-load proxy).
+* `build_d3d9.bat` - legacy single-TU build (does not link the bot/compiler TUs).

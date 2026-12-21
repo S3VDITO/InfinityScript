@@ -16,6 +16,7 @@
 #include "hook_core.h"
 HANDLE g_log = INVALID_HANDLE_VALUE;   // single definition shared by both TUs
 
+extern void InstallFarFixupBridge(void);
 extern int InstallAddTestClientHook(void);
 extern void InstallMemDiag(void);
 extern void InstallCrashCatch(void);
@@ -24,6 +25,22 @@ extern void DumpStringList(void);
 extern void DumpStringListLate(void);
 extern void InstallConLog(void);
 extern void InstallStockDump(void);
+extern void InstallSlFnFix(void);
+extern void InstallFarLog(void);
+extern void InstallComErrorLog(void);
+extern void InstallScrErrorLog(void);
+extern void InstallSysErrorLog(void);
+extern void InstallNameToIdLog(void);
+extern void InstallReadScriptIdLog(void);
+extern void InstallReadFnIdLog(void);
+extern void InstallFixupFix(void);
+extern void InstallVmErrorLog(void);
+extern void InstallLongjmpLog(void);
+extern void DumpBuiltinTable(void);
+extern void InstallCase3Log(void);
+extern void InstallCanonLog(void);
+extern void InstallStackDump(void);
+extern void InstallExitLog(void);
 extern void InstallSlFnLog(void);
 extern void InstallFarFnLog(void);
 extern void InstallFarFnLog(void);
@@ -43,6 +60,30 @@ extern void InstallSpawnWatch(void);
 
 typedef void* (WINAPI *D3D9CreateFn)(UINT);
 
+// hotload.cpp is not linked in OUR build, so token-id -> path resolution uses a small static
+// table instead of the gsc-tool token database. The engine fetches stock scripts by DECIMAL
+// token id (e.g. "29" = maps/mp/gametypes/_tweakables, the TeknoGSC entry point); without the
+// translation the stock script is served and our entry chain never runs.
+int HotTokenName(unsigned long id, char* out, int outLen)
+{
+    static const struct { unsigned long id; const char* path; } kStockScripts[] = {
+        { 29,   "maps/mp/gametypes/_tweakables" },   // the TeknoGSC entry point (loaded every map)
+        { 987,  "maps/mp/gametypes/_globallogic" },
+        { 943,  "maps/mp/gametypes/_callbacksetup" },
+        { 366,  "maps/mp/_utility" },
+    };
+    for (int i = 0; i < (int)(sizeof(kStockScripts) / sizeof(kStockScripts[0])); i++)
+    {
+        if (kStockScripts[i].id == id)
+        {
+            int n = _snprintf(out, outLen - 1, "%s", kStockScripts[i].path);
+            out[outLen - 1] = 0;
+            return n > 0 ? n : 0;
+        }
+    }
+    return 0;
+}
+
 DWORD g_lastRawLen = 0;
 static HMODULE g_realD3d9 = NULL;
 
@@ -53,10 +94,9 @@ static DWORD WINAPI HookTeknoThread(LPVOID param)
         HMODULE m = GetModuleHandleA("TeknoMW3S.dll");
         // The engine fills the GSC builtin table during startup (FUN_004A2DA0), i.e. AFTER
         // DllMain; keep re-asserting our handler for a while in case the table is rebuilt.
-        if (m) { int r = InstallAddTestClientHook(); Log("addtestclient: slot -> %p (pass 1)", (void*)(ULONG_PTR)r); }
-        for (int k = 0; k < 50; k++) { Sleep(200); InstallAddTestClientHook(); }
-        InstallBotCmd();
-        for (int k = 0; k < 600; k++) { Sleep(1000); InstallAddTestClientHook(); }   // keep slots asserted for ~10 min   // table is full by now (10s after TeknoMW3S.dll appeared)
+        if (m) { int r = InstallAddTestClientHook(); Log("addtestclient: slot -> %p (pass 1)", (void*)(ULONG_PTR)r); InstallBotCmd(); }
+        for (int k = 0; k < 50; k++) { Sleep(200); InstallAddTestClientHook(); InstallBotCmd(); }
+        for (int k = 0; k < 600; k++) { Sleep(1000); InstallAddTestClientHook(); if (k == 25) DumpStringListLate(); if (k == 3) DumpBuiltinTable(); }   // keep slots asserted for ~10 min   // table is full by now (10s after TeknoMW3S.dll appeared)
         break;
         Sleep(100);
     }
@@ -68,6 +108,17 @@ static D3D9CreateFn g_realCreate = NULL;
 
 // The hook needs no log path from the outside when it is this early; use a
 // fixed file next to the executable.
+void InstallEntryHook(void);
+void InstallObjDump(int enabled);
+static int g_slotDump = 0;
+// TeknoGSC entry hook: installed once the engine is up. The hook site runs at every map load
+// (server frame init), so the first one to go through it is the next map / map_restart.
+static DWORD WINAPI SlotDumpThread(LPVOID p)
+{
+    (void)p; Sleep(15000);   // after "Server started": every stock header is valid by then
+    SlotDump(1); return 0;
+}
+
 static void EarlyInstall(void)
 {
     g_heap = GetProcessHeap();
@@ -76,6 +127,19 @@ static void EarlyInstall(void)
     char exeDir[MAX_PATH]; GetModuleFileNameA(NULL, exeDir, MAX_PATH);
     char* slash = strrchr(exeDir, '\\'); if (slash) *slash = 0;
     _snprintf(g_root, MAX_PATH - 1, "%s\\custom_scripts", exeDir);
+    _snprintf(g_stockDir, MAX_PATH - 1, "%s\\stock", g_root);   // stock .gscbin for #include
+    _snprintf(g_cacheDir, MAX_PATH - 1, "%s\\.cache", g_root);   // compiled pairs (gsc_cache dvar)
+    CreateDirectoryA(g_cacheDir, NULL);
+    // OUR build: no embedded compiler (hotload.cpp/xsk-gsc are NOT linked). Sources are
+    // compiled OFFLINE with tools\gsc-tool\gsc-tool.exe + pack_gsc.py into .cache pairs;
+    // g_hotCompile stays NULL so TryHotCompile no-ops and the loader serves the cache as-is.
+    g_hotCompile = NULL;
+    {   // gsc_slotdump 1: print the stock slot of every gametype once the engine can answer (read-only)
+        char cfg[MAX_PATH]; _snprintf(cfg, sizeof(cfg) - 1, "%s\\admin\\Server.cfg", exeDir);
+        HANDLE hc = CreateFileA(cfg, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (hc != INVALID_HANDLE_VALUE) { char b[8192]; DWORD n = 0; ReadFile(hc, b, sizeof(b) - 1, &n, NULL); CloseHandle(hc); b[n] = 0;
+            if (strstr(b, "gsc_slotdump") && strstr(strstr(b, "gsc_slotdump"), "1")) g_slotDump = 1; }
+    }
     char logPath[MAX_PATH]; _snprintf(logPath, MAX_PATH - 1, "%s\\gsc_hook.log", exeDir);
     g_log = CreateFileA(logPath, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
 
@@ -117,9 +181,11 @@ static void EarlyInstall(void)
         Log("read-hook: site not at expected state (%02X)", readSite[0]);
     }
     InstallLoadScriptHook(base, preferred);
+    InstallEntryHook();   // TeknoGSC: the server-frame init site, before any map load can reach it
     InstallCrashCatch();
-    InstallConLog(); ConLog_Enable(1);
-    if (GetEnvironmentVariableA("GSC_HOOK_DUMP", NULL, 0) > 0) { InstallStockDump(); DumpStringList(); }
+    InstallConLog(); ConLog_Enable(1); /* InstallFarLog: superseded by FarFixupBridge on the same address */ InstallComErrorLog(); InstallScrErrorLog(); InstallSysErrorLog(); InstallFixupFix(); InstallBotCmd(); InstallExitLog();
+    InstallFarLog();           // far-call resolve logging (stock bases are NEAR our blocks - no bridge needed)
+    if (GetEnvironmentVariableA("GSC_HOOK_DUMP", NULL, 0) > 0) { InstallStockDump(); }
     InstallMemDiag();   // TEMP: catch the bad memcpy
     // (diagnostic detours on SV_ClientBegin/SV_ClientEnterWorld removed - they altered the
     // engine's frame path and crashed real clients): why bot slots never activate
@@ -127,6 +193,8 @@ static void EarlyInstall(void)
     CreateThread(NULL, 0, HookTeknoThread, NULL, 0, NULL);
     WriteJump(callSite, (void*)HookFindAsset);
     Log("early: hooks installed (find %p, ready %p, root=%s)", callSite, readySite, g_root);
+    if (g_slotDump) CreateThread(NULL, 0, SlotDumpThread, NULL, 0, NULL);
+    InstallObjDump(strstr(GetCommandLineA(), "-gsc_objdump") != NULL || GetEnvironmentVariableA("GSC_OBJDUMP", NULL, 0) > 0);
 }
 
 __declspec(dllexport) void* WINAPI Direct3DCreate9(UINT sdkVersion)

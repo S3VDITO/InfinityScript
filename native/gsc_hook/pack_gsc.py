@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Packs a gsc-tool .gscbin into the two files the GSC loader expects.
 #
 #   custom_scripts/<engine-name>       = stack map   (what DB_ReadRawFile delivers)
@@ -7,17 +8,30 @@
 #   engine-name like "maps/mp/gametypes/dm" (no extension)
 import sys, os, zlib, struct
 
-def far_calls_from_disasm(gscbin):
+def stack_ops_from_disasm(gscbin):
+    """Every opcode in code order that consumes a stack entry, as ('str', name) or ('far', script, func)."""
     import subprocess, re, os, glob
     exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gsc-tool", "gsc-tool.exe")
     if not os.path.exists(exe): return []
     subprocess.run([exe, "-m", "disasm", "-g", "iw5", "-s", "pc", gscbin], capture_output=True)
     base = os.path.splitext(os.path.basename(gscbin))[0]
-    # gsc-tool writes <workdir>/disassembled/iw5/<base>.gscasm next to its CWD
     cands = glob.glob(os.path.join("disassembled", "iw5", base + ".gscasm")) + glob.glob(os.path.join(os.path.dirname(gscbin), "..", "..", "disassembled", "iw5", base + ".gscasm"))
     if not cands: return []
-    asm = open(cands[0], encoding="utf-8", errors="replace").read()
-    return re.findall(r"OP_ScriptFar(?:FunctionCall2?|MethodCall|ThreadCall|MethodThreadCall) (\S+) (\S+)", asm)
+    ops = []
+    for ln in open(cands[0], encoding="utf-8", errors="replace"):
+        m = re.search(r"OP_ScriptFar\w+ (\S+) (\S+)", ln)
+        if m: ops.append(("far", m.group(1), m.group(2))); continue
+        m = re.search(r"OP_GetFarFunction (\S+) (\S+)", ln)
+        if m: ops.append(("farfn", m.group(2))); continue           # case 10: ONE (func) entry
+        m = re.search(r'OP_GetString "(.*)"', ln)
+        if m: ops.append(("str", m.group(1))); continue
+        # field-variable evaluations take their field name from the stack (linker case 3)
+        m = re.search(r"OP_Eval(?:Level|Self|Game|LocalVariable\w*|LocalVariableObject\w*)?FieldVariable(?:Ref)? (\S+)", ln)
+        if m: ops.append(("str", m.group(1))); continue
+
+        m = re.search(r"OP_GetIString \"(.*)\"|OP_GetIString (.*)", ln)
+        if m: ops.append(("str", (m.group(1) or m.group(2) or "").strip('"')))
+    return ops
 
 def main():
     if len(sys.argv) < 3:
@@ -33,37 +47,23 @@ def main():
     stack = zlib.decompress(data[pos:pos + comp_len]); pos += comp_len
     code = data[pos:pos + code_len]
     assert len(stack) == stack_len, (len(stack), stack_len)
-    # --- Tekno linker compatibility -----------------------------------------------------------
-    # gsc-tool pre-resolves far-call targets (maps\\x::y) to slots of ITS OWN canonical-string
-    # table and emits them as (u16 scriptSlot, u16 funcSlot) pairs right after the 4-byte stack
-    # header. The engine's SL (Ghidra FUN_004d6da0) is a bkdr hash % 4095 table with linear
-    # probing; gsc-tool's numbers are from a different table, so Scr_GetFunction misses and the
-    # engine dies with "unknown function". Re-resolve every pair with the engine's hash. When a
-    # live dump (sl_dump.txt, written by the DLL) has the string, use its real slot (probed).
-    far = far_calls_from_disasm(gscbin) if os.environ.get("PACK_GSC_FIX_FAR") == "1" else []
-    if far:
-        # Tekno's script walker (FUN_004DE7E0 / FUN_004DE840) reads each far-call target as a
-        # (u16, u16) pair right after the 4-byte stack header, in code order: function first,
-        # script second. Each u16 is an OFFSET INTO THE STACK of a NUL-terminated name (0 = an
-        # inline name follows). gsc-tool writes offsets of its own string table instead, so the
-        # engine reads garbage and dies with "unknown function". Rebuild the header area as
-        #   header | (funcOff, scriptOff) * N | names... | rest of the original stack
-        n = struct.unpack("<I", stack[:4])[0]
-        body = stack[4:]
-        need = 4 * len(far)
-        if len(body) >= need:
-            names = bytearray(); offsets = {}
-            def put(name, names=names, offsets=offsets, far=far):
-                if name not in offsets:
-                    offsets[name] = 4 + 4 * len(far) + len(names)      # absolute offset in the new stack
-                    names.extend(name.encode() + b"\x00")
-                return offsets[name]
-            pairs = bytearray()
-            for (script, func) in far:
-                pairs += struct.pack("<HH", put(func), put(script))
-            stack = struct.pack("<I", n) + bytes(pairs) + bytes(names) + body[need:]
-            stack_len = len(stack)
-            print(f"pack_gsc: rewrote {len(far)} far-call pair(s) as stack offsets (func, script)")
+    # --- Tekno linker compatibility ------------------------------------------------------------
+    # NOTHING to rewrite in the stack. Verified three ways (Ghidra decompile of the linker
+    # FUN_004DE8D0 + SL_FindString FUN_004D7D70, an empirical gsc-tool 1.6.2 encoding study, and a
+    # lockstep code+stack walker over stock and BW files):
+    #   stack := func_block* ; func_block := u32 codeLen, (u16 nameSlot | u16 0 + "name\0"),
+    #            literal* in bytecode-consumption order
+    #   literal := "str\0"                      (GetString 0x0A / GetIString 0x37)
+    #            | (u16 slot | u16 0 + "name\0")  (EvalField*, one entry)
+    #            | entry, entry                   (far call 0x28-0x2E, GetFarFunction 0x65)
+    #   entry   := u16 token_id (gsc-tool's fixed string table; e.g. 0x0680 = "init",
+    #   0x016E = "maps/mp/_utility") | u16 0 + inline "name\0".
+    # The engine maps a token id through SL_FindString("%d"); that only works for ids the stock
+    # compiler also uses (366 -> _utility). Names of OUR scripts/functions are always inline, and
+    # every function name that would collide with a gsc-tool token (init, added, inlaststand, ...)
+    # has been renamed with a bw_ prefix at the source level, so no slot rewriting is needed.
+    # Earlier heuristics that stripped "80 06" or rewrote "00 00" -> "80 06" corrupted function
+    # records (0x0680 is the token for init) and were the actual cause of "unknown function".
     out = os.path.join(root, name.replace("/", os.sep))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "wb").write(stack)
