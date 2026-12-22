@@ -5,76 +5,110 @@
     using InfinityScript;
 
     /// <summary>
-    /// C# port of the stock MW3 killstreak GSC maps/mp/killstreaks/_remotemortar.gsc
-    /// (decompiled from the Pluto IW5 dump with gsc-tool), reduced to the parts
-    /// that exercise the new InfinityScript APIs:
-    ///   - drone model spawn + SetModel (spawnremote)
-    ///   - laser targeting loop via GSCFunctions.BulletTrace -> ScriptArray,
-    ///     target moved to trace["position"] (remotetargeting)
-    ///   - firing MagicBullet at the traced point (remotefiring)
-    /// Auto-triggers on the first bot that connects (EntRef &lt; 10), 5 rounds,
-    /// then cleans up. Log: scripts\remotemortar_test.log.
+    /// Playable C# port of the stock MW3 killstreak GSC
+    /// maps/mp/killstreaks/_remotemortar.gsc (decompiled from the Pluto IW5
+    /// dump). Say <c>!mortar</c> to ride the reaper drone: the view links to
+    /// the drone, thermal turns on, +attack fires guided mortar rounds at the
+    /// bullettraced aim point (ScriptArray read). Say <c>!end</c> to leave.
+    /// 14 rounds, 3 s cooldown, 2 minute timeout. Log:
+    /// scripts\remotemortar_test.log.
     /// </summary>
     public class RemoteMortarTest : BaseScript
     {
         private const string LogPath = @"C:\Games\Call of Duty - Modern Warfare 3\scripts\remotemortar_test.log";
         private const string MissileWeapon = "remote_mortar_missile_mp";
-        private const int MaxRounds = 5;
-        private const int FireIntervalTicks = 60; // 3 s at 50 ms, mirrors the GSC cooldown
-        private const int LogEveryTicks = 20;     // 1 s
-        private const int StartDelayMs = 15000;   // let the bots spawn and aim
-
-        private static bool _triggerArmed = true;
+        private const string RideWeapon = "mortar_remote_mp";
+        private const string ZoomWeapon = "mortar_remote_zoom_mp";
+        private const int MaxAmmo = 14;
+        private const int FireCooldownTicks = 60; // 3 s at 50 ms, mirrors the GSC cooldown
+        private const int RideTimeoutMs = 120000;
 
         private Entity _drone;
         private Entity _target;
         private Entity _rider;
-        private int _rounds;
+        private string _restoreWeapon;
+        private int _ammo;
         private int _ticks;
-        private int _traceHits;
+        private int _lastFireTick;
         private int _fires;
         private bool _riding;
 
         public RemoteMortarTest()
         {
-            PlayerConnected += OnPlayerConnected;
+            GSCFunctions.PreCacheItem(MissileWeapon);
+            GSCFunctions.PreCacheItem(RideWeapon);
+            GSCFunctions.PreCacheItem(ZoomWeapon);
+
+            // Leave the ride when the rider dies or disconnects.
+            Notifiable.Notified += (entRef, notify, parameters) =>
+            {
+                if (_riding && _rider != null && entRef == _rider.EntRef && (notify == "death" || notify == "disconnect"))
+                {
+                    Log("rider " + notify + " — ending ride");
+                    EndRide();
+                }
+            };
+
+            Log("=== loaded (say !mortar / !end) ===");
         }
 
-        private void OnPlayerConnected(Entity player)
+        public override EventEat OnSay2(Entity player, string name, string message)
         {
-            if (!_triggerArmed || player.EntRef < 0 || player.EntRef >= 10)
+            if (message == "!mortar")
             {
-                return;
+                if (!_riding)
+                {
+                    try
+                    {
+                        StartRide(player);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("START FAILED: " + ex);
+                    }
+                }
+
+                return EventEat.EatGame;
             }
 
-            _triggerArmed = false;
-            Log("=== bot candidate entRef=" + player.EntRef + " name=" + player.Name + " ===");
-            AfterDelay(StartDelayMs, () => StartRide(player));
+            if (message == "!end" && _riding)
+            {
+                EndRide();
+                return EventEat.EatGame;
+            }
+
+            return EventEat.EatNone;
         }
 
         private void StartRide(Entity player)
         {
-            try
-            {
-                _rider = player;
-                Vector3 dronePos = player.Origin + new Vector3(0, 0, 2000);
-                _drone = GSCFunctions.Spawn("script_model", dronePos);
-                GSCFunctions.SetModel(_drone, "vehicle_predator_b");
-                _target = GSCFunctions.Spawn("script_model", dronePos);
-                _rounds = MaxRounds;
-                _riding = true;
-                Log("START rider=" + player.EntRef + " drone@" + dronePos + " (spawned " + (_drone != null) + ")");
-                OnInterval(50, TargetingTick);
-            }
-            catch (Exception ex)
-            {
-                Log("START FAILED: " + ex);
-            }
+            _rider = player;
+            _restoreWeapon = player.GetCurrentWeapon();
+            Vector3 dronePos = player.Origin + new Vector3(0, 0, 2200);
+            _drone = GSCFunctions.Spawn("script_model", dronePos);
+            GSCFunctions.SetModel(_drone, "vehicle_predator_b");
+            _target = GSCFunctions.Spawn("script_model", dronePos);
+            _ammo = MaxAmmo;
+            _ticks = 0;
+            _fires = 0;
+            _lastFireTick = -FireCooldownTicks;
+            _riding = true;
+
+            player.GiveWeapon(RideWeapon);
+            player.SwitchToWeapon(RideWeapon);
+            player.PlayerLinkWeaponViewToDelta(_drone, "tag_player", 1.0f, 40, 40, 25, 40);
+            player.ThermalVisionOn();
+            player.ThermalVisionFOFOverlayOn();
+            player.DisableWeaponSwitch();
+            player.SetClientDvar("ui_reaper_ammoCount", _ammo);
+
+            OnInterval(50, Tick);
+            Log("START rider=" + player.EntRef + " (" + player.Name + ") drone@" + dronePos);
         }
 
-        private bool TargetingTick()
+        private bool Tick()
         {
-            if (!_riding)
+            if (!_riding || _rider == null)
             {
                 return false;
             }
@@ -83,32 +117,37 @@
 
             try
             {
-                // remotetargeting: eye + forward * 15000 -> bullettrace -> laser target
+                // remotetargeting: laser point follows the bullettraced aim position.
                 Vector3 eye = _rider.GetEye();
                 Vector3 forward = GSCFunctions.AnglesToForward(_rider.Angles);
-                Vector3 end = eye + (forward * 15000);
-                ScriptArray trace = GSCFunctions.BulletTrace(eye, end, false, Entity.Level);
+                ScriptArray trace = GSCFunctions.BulletTrace(eye, eye + (forward * 15000), false, Entity.Level);
                 Parameter position = trace["position"];
-
                 if (position != null && position.Type == VariableType.Vector)
                 {
                     _target.Origin = position.As<Vector3>();
-                    _traceHits++;
                 }
 
-                if (_ticks % LogEveryTicks == 0)
+                if (_ticks % 40 == 0)
                 {
                     Log("tick " + _ticks + " keys=[" + string.Join(",", trace.Keys) + "] pos=" +
-                        (position == null ? "<null>" : position.ToString()) + " hits=" + _traceHits + "/" + _ticks);
+                        (position == null ? "<null>" : position.ToString()));
                 }
 
-                if (_ticks % FireIntervalTicks == 0 && _rounds > 0)
+                if (_ammo > 0 && _rider.AttackButtonPressed() && _ticks - _lastFireTick >= FireCooldownTicks)
                 {
                     FireRound();
                 }
 
-                if (_rounds == 0 && _fires > 0 && _ticks % FireIntervalTicks == FireIntervalTicks / 2)
+                if (_ammo == 0 && _fires > 0 && _ticks - _lastFireTick >= FireCooldownTicks)
                 {
+                    Log("out of ammo — ending ride");
+                    EndRide();
+                    return false;
+                }
+
+                if (_ticks * 50 > RideTimeoutMs)
+                {
+                    Log("timeout — ending ride");
                     EndRide();
                     return false;
                 }
@@ -123,29 +162,41 @@
 
         private void FireRound()
         {
-            _rounds--;
+            _ammo--;
+            _lastFireTick = _ticks;
 
             Vector3 eye = _rider.GetEye();
             Vector3 angles = _rider.Angles;
-            Vector3 forward = GSCFunctions.AnglesToForward(angles);
-            Vector3 right = GSCFunctions.AnglesToRight(angles);
-            Vector3 from = eye + (forward * 100) + (right * -100);
+            Vector3 from = eye + (GSCFunctions.AnglesToForward(angles) * 100) + (GSCFunctions.AnglesToRight(angles) * -100);
             Vector3 to = _target.Origin;
 
             Entity missile = GSCFunctions.MagicBullet(MissileWeapon, from, to, _rider);
             GSCFunctions.Earthquake(0.3f, 0.5f, eye, 256);
+            _rider.PlayLocalSound("reaper_fire");
+            _rider.SetClientDvar("ui_reaper_ammoCount", _ammo);
             _fires++;
-            Log("FIRE " + _fires + "/" + MaxRounds + " from=" + from + " to=" + to +
+            Log("FIRE " + _fires + "/" + MaxAmmo + " to=" + to +
                 " missile=" + (missile == null ? "<null>" : missile.EntRef.ToString()));
         }
 
         private void EndRide()
         {
+            if (!_riding)
+            {
+                return;
+            }
+
             _riding = false;
-            Log("END ride: ticks=" + _ticks + " traceHits=" + _traceHits + " fired=" + _fires);
+            Log("END: ticks=" + _ticks + " fired=" + _fires);
             GSCFunctions.Delete(_drone);
             GSCFunctions.Delete(_target);
-            Log("=== done ===");
+            _rider.ThermalVisionOff();
+            _rider.ThermalVisionFOFOverlayOff();
+            _rider.EnableWeaponSwitch();
+            _rider.SetClientDvar("ui_reaper_targetDistance", -1);
+            _rider.TakeWeapon(RideWeapon);
+            _rider.TakeWeapon(ZoomWeapon);
+            _rider.SwitchToWeapon(_restoreWeapon);
         }
 
         private static void Log(string line)
