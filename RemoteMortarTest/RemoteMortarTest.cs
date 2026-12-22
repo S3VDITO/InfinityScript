@@ -89,10 +89,11 @@
             _rider = player;
             _restoreWeapon = player.GetCurrentWeapon();
 
-            // spawnremote: orbit position around the map's uav rig, yaw -90
-            // (adv_predator recipe: rig tag origin + normalize(cos,sin,height) * 6100).
+            // spawnremote: orbit position around the uav rig. The stock rig is
+            // script-spawned by _uav.gsc (targetname "uavrig_script_model") and
+            // does not exist in our setup — fall back to orbiting above the rider.
             Entity rig = GSCFunctions.GetEnt("uavrig", "targetname");
-            Vector3 rigPos = rig == null ? Vector3.Zero : rig.Origin;
+            Vector3 rigPos = rig == null ? player.Origin : rig.Origin;
             Vector3 offset = new Vector3(OrbitDistance, 0, OrbitHeight);
             offset.Normalize();
             offset *= OrbitDistance;
@@ -213,17 +214,18 @@
             _ammo--;
             _lastFireTick = _ticks;
 
-            Vector3 eye = _rider.GetEye();
-            Vector3 angles = _rider.Angles;
-            Vector3 from = eye + (GSCFunctions.AnglesToForward(angles) * 100) + (GSCFunctions.AnglesToRight(angles) * -100);
-            Vector3 to = _target.Origin;
+            // adv_predator fire phase: launch from the drone along the rider's
+            // view ray — magicbullet explodes on whatever it meets en route.
+            Vector3 from = _drone.Origin - new Vector3(0, 0, 25);
+            Vector3 forward = GSCFunctions.AnglesToForward(_rider.Angles);
+            Vector3 to = _rider.GetEye() + (forward * 15000);
 
             Entity missile = GSCFunctions.MagicBullet(MissileWeapon, from, to, _rider);
-            GSCFunctions.Earthquake(0.3f, 0.5f, eye, 256);
+            GSCFunctions.Earthquake(0.3f, 0.5f, _drone.Origin, 256);
             _rider.PlayLocalSound("reaper_fire");
             _rider.SetClientDvar("ui_reaper_ammoCount", _ammo);
             _fires++;
-            Log("FIRE " + _fires + "/" + MaxAmmo + " to=" + to +
+            Log("FIRE " + _fires + "/" + MaxAmmo + " from=" + from + " along=" + forward +
                 " missile=" + (missile == null ? "<null>" : missile.EntRef.ToString()));
         }
 
