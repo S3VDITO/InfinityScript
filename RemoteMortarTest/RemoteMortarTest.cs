@@ -46,11 +46,34 @@
         private bool _usePrev;
         private readonly List<Entity> _missiles = new List<Entity>();
 
+        private static bool _triggerArmed = true;
+
         public RemoteMortarTest()
         {
-            // precache/loadfx run in StartRide — this ctor executes at assembly
-            // load, way before the map's fx/item system is ready (stock does
-            // this in its init() at map start).
+            // precache/loadfx run in StartRide (the map must be loaded first —
+            // this ctor runs at assembly load, way before the fx system is ready).
+
+            // Auto-test: the first connecting bot (EntRef < 10) takes a ride so
+            // the whole path runs unattended; humans join with !mortar.
+            PlayerConnected += player =>
+            {
+                if (_triggerArmed && player.EntRef >= 0 && player.EntRef < 10)
+                {
+                    _triggerArmed = false;
+                    Log("auto-test bot: entRef=" + player.EntRef + " name=" + player.Name);
+                    AfterDelay(15000, () =>
+                    {
+                        try
+                        {
+                            StartRide(player);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log("AUTO-START FAILED: " + ex);
+                        }
+                    });
+                }
+            };
 
             // Leave the ride when the rider dies or disconnects.
             Notifiable.Notified += (entRef, notify, parameters) =>
