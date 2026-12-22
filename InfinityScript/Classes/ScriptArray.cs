@@ -28,7 +28,9 @@
         private const int MaxChildSlot = 0xC800;       // child slots per pool
         private const int StackBasePointerOffset = 0x6F218; // dword inside TeknoMW3S.dll
 
-        // object record (ObjectTable + varId * 8)
+        // order table (FirstChildTable + varId * 4): +0 = head of the list (newest),
+        // +2 = tail (oldest). Appends go to the tail, so the true GSC array order
+        // (first inserted first) starts at the tail and follows the "newer" links.
         private const int ObjSizeOffset = 2;     // u16: element count (arrays), entnum (entities)
         private const int ObjKindOffset = 4;     // u8: 19 struct / 21 entity / 22 array
         private const int ObjClassnumOffset = 5; // u16 (entities: part of the packed entref)
@@ -395,7 +397,10 @@
 
         private IEnumerable<int> ChildSlots()
         {
-            ushort slot = ReadU16(FirstChildTable + (_varId * 4));
+            // The engine keeps the list newest-first: firstChild is the newest
+            // child, lastChild the oldest. Array order (first inserted first)
+            // therefore starts at the tail and walks the "newer" links.
+            ushort slot = ReadU16(FirstChildTable + (_varId * 4) + 2);
             for (int guard = 0; slot != 0 && guard < MaxSiblingWalk; guard++)
             {
                 yield return slot;
