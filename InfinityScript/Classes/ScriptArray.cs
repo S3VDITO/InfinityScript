@@ -11,7 +11,7 @@
     /// </summary>
     /// <remarks>
     /// <para>Engine layouts are for iw5mp_server.exe 1.4.382 and were verified
-    /// by disassembly; see native/bot_warfare/SESSION_STATE.md. A ScriptArray
+    /// by disassembly; see docs/SESSION_STATE.md. A ScriptArray
     /// is read-only: values may be read, but a ScriptArray cannot be pushed
     /// back onto the GSC stack.</para>
     /// <para>Instances stay valid only for the current script invocation — the
