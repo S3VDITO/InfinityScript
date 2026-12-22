@@ -1,25 +1,26 @@
 ﻿namespace RemoteMortarTest
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using InfinityScript;
 
     /// <summary>
     /// Playable C# port of the stock MW3 killstreak GSC
     /// maps/mp/killstreaks/_remotemortar.gsc (decompiled from the Pluto IW5
-    /// dump), camera modeled after the proven adv_predator recipe: the drone
-    /// orbits the map's uav rig (linkto + tag offsets + yaw -90), the view
-    /// links to the drone and is then setplayerangles-ed toward the rig so the
-    /// ride starts looking down at the map; mouse steers from there. Say
-    /// <c>!mortar</c> to ride, +attack fires guided mortar rounds at the
-    /// bullettraced aim point, <c>!end</c> to leave. Log:
-    /// scripts\remotemortar_test.log.
+    /// dump). Say <c>!mortar</c> to ride the reaper drone (view linked to the
+    /// drone orbiting the map on its rig, thermal on), aim with the mouse —
+    /// the laser fx point follows the bullettraced aim position — and +attack
+    /// fires guided mortar rounds: MagicBullet + SetFlightModeDirect, then
+    /// SetTargetPos retargets every flying missile to the LIVE laser point
+    /// each tick (recreates missile_settargetent homing without the missing
+    /// builtin ids). ADS press toggles the zoom weapon. Say <c>!end</c> to
+    /// leave. Log: scripts\remotemortar_test.log.
     /// </summary>
     public class RemoteMortarTest : BaseScript
     {
         private const string LogPath = @"C:\Games\Call of Duty - Modern Warfare 3\scripts\remotemortar_test.log";
         private const string MissileWeapon = "remote_mortar_missile_mp";
-        private const string MissileModel = "vehicle_uav_static_mp";
         private const string RideWeapon = "mortar_remote_mp";
         private const string ZoomWeapon = "mortar_remote_zoom_mp";
         private const int MaxAmmo = 14;
@@ -31,25 +32,24 @@
         private Entity _drone;
         private Entity _rig;
         private Entity _target;   // laser fx entity (spawnfx misc/laser_glow)
-        private int _laserFxId;
-        private int _explodeFxId;
-        private bool _zoomed;
         private Entity _rider;
         private string _restoreWeapon;
+        private int _laserFxId;
         private int _ammo;
         private int _ticks;
         private int _lastFireTick;
         private int _fires;
         private bool _riding;
+        private bool _zoomed;
+        private bool _adsPrev;
+        private readonly List<Entity> _missiles = new List<Entity>();
 
         public RemoteMortarTest()
         {
             GSCFunctions.PreCacheItem(MissileWeapon);
             GSCFunctions.PreCacheItem(RideWeapon);
             GSCFunctions.PreCacheItem(ZoomWeapon);
-            GSCFunctions.PreCacheModel(MissileModel);
             _laserFxId = GSCFunctions.LoadFX("misc/laser_glow");
-            _explodeFxId = GSCFunctions.LoadFX("explosions/bouncing_betty_explosion");
 
             // Leave the ride when the rider dies or disconnects.
             Notifiable.Notified += (entRef, notify, parameters) =>
@@ -61,7 +61,7 @@
                 }
             };
 
-            Log("=== loaded v3 (say !mortar / !end) ===");
+            Log("=== loaded v4 (say !mortar / !end) ===");
         }
 
         public override EventEat OnSay2(Entity player, string name, string message)
@@ -97,11 +97,11 @@
             _rider = player;
             _restoreWeapon = player.GetCurrentWeapon();
 
-            // spawnremote + rotateuavrig: the drone is linked to the (stock
-            // script-spawned) uav rig, which rotates -360° per 60 s — the linked
-            // view slowly drifts around the map. Reuse the stock rig when it
-            // exists (targetname "uavrig_script_model"), else spawn our own
-            // invisible one above the rider's ground spot.
+            // spawnremote + rotateuavrig: the drone is linked to the uav rig,
+            // which rotates -360° per 60 s — the linked view slowly drifts
+            // around the map. Reuse the stock rig when it exists (targetname
+            // "uavrig_script_model"), else spawn our own invisible one above
+            // the rider's ground spot.
             Entity rig = GSCFunctions.GetEnt("uavrig_script_model", "targetname");
             Vector3 rigPos = rig == null ? player.Origin : rig.Origin;
             Vector3 offset = new Vector3(OrbitDistance, 0, OrbitHeight);
@@ -119,25 +119,15 @@
             GSCFunctions.LinkTo(_drone, rig, "tag_origin", offset, new Vector3(0, -90, 10));
             GSCFunctions.SetModel(_drone, "vehicle_predator_b");
             _target = GSCFunctions.SpawnFX(_laserFxId, rigPos + offset); // remotetargeting laser entity
-
-            if (_rig != null)
-            {
-                rig.RotateYaw(-360f, 60f);
-                OnInterval(60000, () =>
-                {
-                    rig.RotateYaw(-360f, 60f);
-                    return _riding;
-                });
-            }
             _ammo = MaxAmmo;
             _ticks = 0;
             _fires = 0;
             _lastFireTick = -FireCooldownTicks;
+            _missiles.Clear();
+            _zoomed = false;
+            _adsPrev = false;
             _riding = true;
             Log("START rider=" + player.EntRef + " (" + player.Name + ") rig=" + (rig != null) + " drone@" + (rigPos + offset));
-
-            // no transition overlay — the stock remote mortar has none; the
-            // mortar_remote weapon view takes over instantly
 
             player.GiveWeapon(RideWeapon);
             player.SwitchToWeapon(RideWeapon);
@@ -184,28 +174,56 @@
                 if (position != null && position.Type == VariableType.Vector)
                 {
                     _target.Origin = position.As<Vector3>();
-                    GSCFunctions.TriggerFX(_target);
                 }
 
-                // remotezoom (ads-hold variant): swap ride/zoom weapons on ADS
+                // recreated missile_settargetent homing: retarget every flying
+                // missile to the LIVE laser point (flightmode direct).
+                if (_missiles.Count > 0)
+                {
+                    Vector3 laser = _target.Origin;
+                    var alive = new List<Entity>();
+                    foreach (Entity missile in _missiles)
+                    {
+                        try
+                        {
+                            missile.SetTargetPos(laser);
+                            alive.Add(missile);
+                        }
+                        catch
+                        {
+                            // missile already exploded — drop it
+                        }
+                    }
+
+                    _missiles.Clear();
+                    _missiles.AddRange(alive);
+                }
+
+                // remotezoom: each ADS press toggles the zoom weapon. Switching
+                // weapons cancels ADS, so this must be edge-triggered — hold
+                // would flip-flop between the two weapons every tick.
                 bool ads = _rider.AdsButtonPressed();
-                if (ads && !_zoomed)
+                if (ads && !_adsPrev)
                 {
-                    _rider.GiveWeapon(ZoomWeapon);
-                    _rider.SwitchToWeapon(ZoomWeapon);
-                    _zoomed = true;
+                    _zoomed = !_zoomed;
+                    if (_zoomed)
+                    {
+                        _rider.GiveWeapon(ZoomWeapon);
+                        _rider.SwitchToWeapon(ZoomWeapon);
+                    }
+                    else
+                    {
+                        _rider.GiveWeapon(RideWeapon);
+                        _rider.SwitchToWeapon(RideWeapon);
+                    }
                 }
-                else if (!ads && _zoomed)
-                {
-                    _rider.GiveWeapon(RideWeapon);
-                    _rider.SwitchToWeapon(RideWeapon);
-                    _zoomed = false;
-                }
+
+                _adsPrev = ads;
 
                 if (_ticks % 40 == 0)
                 {
                     Log("tick " + _ticks + " keys=[" + string.Join(",", trace.Keys) + "] pos=" +
-                        (position == null ? "<null>" : position.ToString()));
+                        (position == null ? "<null>" : position.ToString()) + " missiles=" + _missiles.Count);
                 }
 
                 if (_ammo > 0 && _rider.AttackButtonPressed() && _ticks - _lastFireTick >= FireCooldownTicks)
@@ -240,53 +258,26 @@
             _ammo--;
             _lastFireTick = _ticks;
 
-            // recreated missile_settargetent/flightmodedirect: a manually flown
-            // projectile that homes to the LIVE laser point every tick.
+            // remotefiring: launch from the drone toward the laser point, then
+            // let the engine fly it direct and retarget it every tick via
+            // SetTargetPos (recreated missile_settargetent homing).
             Vector3 from = _drone.Origin - new Vector3(0, 0, 25);
-            Entity missile = GSCFunctions.Spawn("script_model", from);
-            GSCFunctions.SetModel(missile, MissileModel);
-            Entity rider = _rider;
-            OnInterval(50, () => HomingTick(missile, rider));
+            Vector3 to = _target.Origin;
+            Entity missile = GSCFunctions.MagicBullet(MissileWeapon, from, to, _rider);
+
+            if (missile != null)
+            {
+                missile.SetFlightModeDirect();
+                missile.SetTargetPos(to);
+                _missiles.Add(missile);
+            }
 
             GSCFunctions.Earthquake(0.3f, 0.5f, _drone.Origin, 256);
             _rider.PlayLocalSound("reaper_fire");
             _rider.SetClientDvar("ui_reaper_ammoCount", _ammo);
             _fires++;
-            Log("FIRE " + _fires + "/" + MaxAmmo + " from=" + from + " missile=" +
-                (missile == null ? "<null>" : missile.EntRef.ToString()));
-        }
-
-        private bool HomingTick(Entity missile, Entity rider)
-        {
-            if (!_riding)
-            {
-                return false;
-            }
-
-            try
-            {
-                Vector3 to = _target.Origin;   // the LIVE laser point — true guidance
-                Vector3 pos = missile.Origin;
-                Vector3 dir = to - pos;
-                float dist = dir.Length();
-                const float step = 300f;       // 6000 u/s at 50 ms
-
-                if (dist <= step)
-                {
-                    GSCFunctions.PlayFX(_explodeFxId, to);
-                    GSCFunctions.RadiusDamage(to, 384, 600, 300, rider, "MOD_EXPLOSIVE", MissileWeapon);
-                    GSCFunctions.Delete(missile);
-                    return false;
-                }
-
-                dir.Normalize();
-                missile.Origin = pos + (dir * step);
-                return true;
-            }
-            catch
-            {
-                return false; // missile entity is gone
-            }
+            Log("FIRE " + _fires + "/" + MaxAmmo + " to=" + to +
+                " missile=" + (missile == null ? "<null>" : missile.EntRef.ToString()));
         }
 
         private void EndRide()
@@ -306,6 +297,7 @@
                 GSCFunctions.Delete(_rig);
                 _rig = null;
             }
+
             _rider.ThermalVisionOff();
             _rider.ThermalVisionFOFOverlayOff();
             _rider.EnableWeaponSwitch();
