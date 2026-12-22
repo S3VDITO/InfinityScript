@@ -193,7 +193,8 @@
                 }
 
                 // recreated missile_settargetent homing: retarget every flying
-                // missile to the LIVE laser point (flightmode direct).
+                // missile to the LIVE laser point (flightmode direct). Origin
+                // read doubles as a liveness check (freed entities throw).
                 if (_missiles.Count > 0)
                 {
                     Vector3 laser = _target.Origin;
@@ -202,12 +203,18 @@
                     {
                         try
                         {
+                            Vector3 mpos = missile.Origin;
+                            if ((mpos - laser).Length() < 300f)
+                            {
+                                Log("missile impact-ish @" + mpos);
+                            }
+
                             missile.SetTargetPos(laser);
                             alive.Add(missile);
                         }
                         catch
                         {
-                            // missile already exploded — drop it
+                            Log("missile gone (exploded/retarget dropped)");
                         }
                     }
 
@@ -259,9 +266,20 @@
 
                 if (_ticks % 40 == 0)
                 {
+                    string targetRead;
+                    try
+                    {
+                        targetRead = _target.Origin.ToString();
+                    }
+                    catch
+                    {
+                        targetRead = "<gone>";
+                    }
+
                     Log("tick " + _ticks + " angles=" + _rider.GetPlayerAngles() + " eye=" + _rider.GetEye() +
                         " keys=[" + string.Join(",", trace.Keys) + "] pos=" +
-                        (position == null ? "<null>" : position.ToString()) + " missiles=" + _missiles.Count);
+                        (position == null ? "<null>" : position.ToString()) + " targetRead=" + targetRead +
+                        " missiles=" + _missiles.Count);
                 }
 
                 if (_ammo > 0 && _rider.AttackButtonPressed() && _ticks - _lastFireTick >= FireCooldownTicks)
