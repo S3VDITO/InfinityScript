@@ -167,9 +167,12 @@
             try
             {
                 // remotetargeting: laser point follows the bullettraced aim position.
+                // Ignore the drone — the eye sits inside its hull, without the
+                // ignore the ray hits the drone's own model (the laser would
+                // stick to the hull ~1500 units from the origin).
                 Vector3 eye = _rider.GetEye();
                 Vector3 forward = GSCFunctions.AnglesToForward(_rider.Angles);
-                ScriptArray trace = GSCFunctions.BulletTrace(eye, eye + (forward * 15000), false, Entity.Level);
+                ScriptArray trace = GSCFunctions.BulletTrace(eye, eye + (forward * 15000), false, _drone);
                 Parameter position = trace["position"];
                 if (position != null && position.Type == VariableType.Vector)
                 {
@@ -258,10 +261,12 @@
             _ammo--;
             _lastFireTick = _ticks;
 
-            // remotefiring: launch from the drone toward the laser point, then
-            // let the engine fly it direct and retarget it every tick via
-            // SetTargetPos (recreated missile_settargetent homing).
-            Vector3 from = _drone.Origin - new Vector3(0, 0, 25);
+            // remotefiring: launch from the rider's eye offset left-down of the
+            // camera (the view link moves the eye to the drone), toward the
+            // laser point — then engine-guided via SetTargetPos retargeting.
+            Vector3 eye = _rider.GetEye();
+            Vector3 angles = _rider.Angles;
+            Vector3 from = eye + (GSCFunctions.AnglesToForward(angles) * 100) + (GSCFunctions.AnglesToRight(angles) * -100);
             Vector3 to = _target.Origin;
             Entity missile = GSCFunctions.MagicBullet(MissileWeapon, from, to, _rider);
 
