@@ -29,7 +29,10 @@
 
         private Entity _drone;
         private Entity _rig;
-        private Entity _target;
+        private Entity _target;   // laser fx entity (spawnfx misc/laser_glow)
+        private int _laserFxId;
+        private int _explodeFxId;
+        private bool _zoomed;
         private Entity _rider;
         private string _restoreWeapon;
         private int _ammo;
@@ -43,6 +46,8 @@
             GSCFunctions.PreCacheItem(MissileWeapon);
             GSCFunctions.PreCacheItem(RideWeapon);
             GSCFunctions.PreCacheItem(ZoomWeapon);
+            _laserFxId = GSCFunctions.LoadFX("misc/laser_glow");
+            _explodeFxId = GSCFunctions.LoadFX("explosions/bouncing_betty_explosion");
 
             // Leave the ride when the rider dies or disconnects.
             Notifiable.Notified += (entRef, notify, parameters) =>
@@ -111,7 +116,7 @@
             _drone = GSCFunctions.Spawn("script_model", rigPos);
             GSCFunctions.LinkTo(_drone, rig, "tag_origin", offset, new Vector3(0, -90, 10));
             GSCFunctions.SetModel(_drone, "vehicle_predator_b");
-            _target = GSCFunctions.Spawn("script_model", rigPos + offset);
+            _target = GSCFunctions.SpawnFX(_laserFxId, rigPos + offset); // remotetargeting laser entity
 
             if (_rig != null)
             {
@@ -177,6 +182,22 @@
                 if (position != null && position.Type == VariableType.Vector)
                 {
                     _target.Origin = position.As<Vector3>();
+                    GSCFunctions.TriggerFX(_target);
+                }
+
+                // remotezoom (ads-hold variant): swap ride/zoom weapons on ADS
+                bool ads = _rider.AdsButtonPressed();
+                if (ads && !_zoomed)
+                {
+                    _rider.GiveWeapon(ZoomWeapon);
+                    _rider.SwitchToWeapon(ZoomWeapon);
+                    _zoomed = true;
+                }
+                else if (!ads && _zoomed)
+                {
+                    _rider.GiveWeapon(RideWeapon);
+                    _rider.SwitchToWeapon(RideWeapon);
+                    _zoomed = false;
                 }
 
                 if (_ticks % 40 == 0)
