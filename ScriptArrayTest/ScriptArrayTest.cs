@@ -16,8 +16,19 @@
 
         private int _frames;
 
+        private static Entity _bot;
+
         public ScriptArrayTest()
         {
+            // first bot (EntRef < 10) — probe target for the GSC-field read test
+            PlayerConnected += player =>
+            {
+                if (_bot == null && player.EntRef >= 0 && player.EntRef < 10)
+                {
+                    _bot = player;
+                }
+            };
+
             File.AppendAllText(LogPath, "=== ctor " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ===" + Environment.NewLine);
         }
 
@@ -41,6 +52,13 @@
                 Run("T3", TestAverage);
                 Run("T4", TestBulletTrace);
                 File.AppendAllText(LogPath, "=== done (frame " + _frames + ") ===" + Environment.NewLine);
+            }
+
+            // T5 runs later: the gametype sets bot script fields (sessionteam)
+            // around spawn time, which is well past frame 300.
+            if (_bot != null && (_frames == 600 || _frames == 1200))
+            {
+                Run("T5" + _frames, () => TestGscField(_bot));
             }
         }
 
@@ -87,6 +105,19 @@
             ScriptArray normals = ScriptArray.FromValues(new Parameter(1f), new Parameter(3f));
             float averageNormal = GSCFunctions.AverageNormal(normals);
             Log("T3 averageNormal=" + averageNormal + " (expect 2)");
+        }
+
+        /// <summary>
+        /// T5: reads a GSC script field the gametype sets on players at spawn
+        /// (string-keyed entity field, stored as a child of the entity's VM
+        /// variable — the same table ScriptArray walks).
+        /// </summary>
+        private static void TestGscField(Entity bot)
+        {
+            Parameter team = bot.GetGscField("sessionteam");
+            Log("T5 gscfield sessionteam=" + (team == null ? "<null>" : team.Type + ": " + team));
+            Log("T5 hasGscField('sessionteam')=" + bot.HasGscField("sessionteam") +
+                " hasGscField('nonexistent_field')=" + bot.HasGscField("nonexistent_field_xyz"));
         }
 
         private static void TestBulletTrace()

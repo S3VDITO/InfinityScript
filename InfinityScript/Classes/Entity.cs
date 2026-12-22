@@ -1,5 +1,6 @@
 ﻿namespace InfinityScript
 {
+    using System;
     using System.Collections.Generic;
     using System.Globalization;
     using System.Net;
@@ -381,6 +382,37 @@
             name = name.ToLowerInvariant();
             return _privateFields.ContainsKey(name);
         }
+
+        /// <summary>
+        /// Reads a GSC script field set on this entity from GSC code (the
+        /// string-keyed children of the entity's VM variable — "sessionteam",
+        /// custom per-map fields, ...). Null when the entity has no script
+        /// variable or the field does not exist. Array-valued fields come
+        /// back as <see cref="ScriptArray"/>, entities as <see cref="Entity"/>.
+        /// </summary>
+        public Parameter GetGscField(string name)
+        {
+            ScriptArray fields = ScriptArray.FromEntity(this);
+            if (fields == null)
+            {
+                return null;
+            }
+
+            foreach (Parameter key in fields.Keys)
+            {
+                if (key != null && key.Type == VariableType.String &&
+                    string.Equals(key.As<string>(), name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return fields[key];
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>True when the entity has a GSC script field with this name.</summary>
+        public bool HasGscField(string name) =>
+            GetGscField(name) != null;
 
         /// <summary>
         /// Reads a script-side string field previously set with

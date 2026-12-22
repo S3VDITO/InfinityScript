@@ -24,6 +24,7 @@
         private const int FirstChildTable = 0x1D43B00; // + varId * 4
         private const int ChildTable = 0x1D87B00;      // + (slot + pool) * 16
         private const int StringPoolPointer = 0x1CBB980; // *(int*) -> char base, string id * 12
+        private const int EntityVarCache = 0x78D2A2;   // + entNum * 12: u16 cached varId @ +0
         private const int MaxVarId = 0x9000;           // object table 0x1CFBB00..0x1D43B00: 0x48000 / 8
         private const int MaxChildSlot = 0xC800;       // child slots per pool
         private const int StackBasePointerOffset = 0x6F218; // dword inside TeknoMW3S.dll
@@ -273,6 +274,37 @@
 
             LastStackDiagnostic = $"idx={index} varId={varId} slotType={stackType}: {decision}";
             return null;
+        }
+
+        /// <summary>
+        /// Wraps the GSC variable object of an entity (kind 21): its children
+        /// are the entity's script fields set from GSC code (string-keyed).
+        /// The variable id comes from the engine's per-entity cache
+        /// (u16 @ 0x78D2A2 + entNum * 12). Null when the entity has no
+        /// script variable yet.
+        /// </summary>
+        internal static unsafe ScriptArray FromEntity(Entity entity)
+        {
+            if (entity == null || entity.EntRef < 0)
+            {
+                return null;
+            }
+
+            int entNum = entity.EntRef & 0xFFFF;
+            int varId = *(ushort*)(EntityVarCache + (entNum * 12));
+            if (varId == 0 || varId >= MaxVarId)
+            {
+                return null;
+            }
+
+            int record = ObjectTable + (varId * 8);
+            byte kind = *(byte*)(record + ObjKindOffset);
+            if (kind != KindEntity && kind != KindArray && kind != KindStruct)
+            {
+                return null;
+            }
+
+            return new ScriptArray(varId, kind);
         }
 
         /// <summary>Wraps an engine VM object by variable id; throws when the id is out of range or not an array/struct.</summary>
