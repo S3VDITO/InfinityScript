@@ -118,16 +118,8 @@
             _riding = true;
             Log("START rider=" + player.EntRef + " (" + player.Name + ") rig=" + (rig != null) + " drone@" + (rigPos + offset));
 
-            // ride transition: black flash (fullscreen!) — mortar_remote weapon draws its own overlay
-            HudElem black = HudElem.CreateIcon(player, "black", 640, 480);
-            black.AlignX = HudElem.XAlignments.Left;
-            black.AlignY = HudElem.YAlignments.Top;
-            black.HorzAlign = HudElem.HorzAlignments.Fullscreen;
-            black.VertAlign = HudElem.VertAlignments.Fullscreen;
-            black.Sort = -10;
-            black.Alpha = 1;
-            black.FadeOverTime(1.0f);
-            AfterDelay(1200, () => GSCFunctions.Delete(black.Entity));
+            // no transition overlay — the stock remote mortar has none; the
+            // mortar_remote weapon view takes over instantly
 
             player.GiveWeapon(RideWeapon);
             player.SwitchToWeapon(RideWeapon);
