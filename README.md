@@ -29,6 +29,7 @@ Notes:
 * Engine layouts (object/child tables, child pools, key encodings, canonical strings) were verified by rizin disassembly of `iw5mp_server.exe` 1.4.382.
 * Return values are snapshotted automatically — the engine frees temp return objects when the return stack is cleaned.
 * Arrays are read-only: `PushValue` throws `NotSupportedException`. `VariableType.Array = 7` is a synthetic C#-side marker.
+* `Entity.GetGscField("name")` / `HasGscField("name")` read the GSC script fields set on an entity by GSC code (string-keyed children of its VM variable, resolved through the engine's per-entnum container).
 
 ## What modified / added
 
