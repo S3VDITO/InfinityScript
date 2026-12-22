@@ -1,6 +1,7 @@
 ﻿namespace InfinityScript
 {
     using System;
+    using System.Runtime.InteropServices;
 
     /// <summary>
     /// Low-level GSC function invocation. Wraps the engine's script stack,
@@ -19,6 +20,15 @@
         // Reset to -1 after every call so a forgotten SetEntRef cannot reuse
         // a stale entity.
         private static int _entRef = -1;
+
+        // Scr_AddUndefined (iw5mp_server.exe 1.4.382, cdecl): pushes the GSC
+        // "undefined" value so null parameters keep their positional slot.
+        private const int AddUndefinedRva = 0xDE300;
+        private static int _addUndefinedAddress;
+        private static AddUndefinedDelegate _addUndefined;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void AddUndefinedDelegate();
 
         private static object _returnValue;
 
@@ -104,6 +114,24 @@
             return ReadStackValue(0, GameInterface.Script_GetType(0), snapshotArrays: true);
         }
 
+        /// <summary>Pushes the GSC <c>undefined</c> value onto the script stack.</summary>
+        internal static void PushUndefined()
+        {
+            if (_addUndefined == null)
+            {
+                int exeBase = GameInterface.GetModuleHandle("iw5mp_server.exe");
+                if (exeBase == 0)
+                {
+                    throw new InvalidOperationException("iw5mp_server.exe is not loaded.");
+                }
+
+                _addUndefinedAddress = exeBase + AddUndefinedRva - 0x400000;
+                _addUndefined = (AddUndefinedDelegate)Marshal.GetDelegateForFunctionPointer(new IntPtr(_addUndefinedAddress), typeof(AddUndefinedDelegate));
+            }
+
+            _addUndefined();
+        }
+
         private static void CallRaw(uint identifier, params Parameter[] parameters)
         {
             int pushed = 0;
@@ -118,6 +146,9 @@
                     Parameter parameter = parameters[index];
                     if (parameter == null || parameter.IsNull || parameter.Type == default)
                     {
+                        // positional slot must stay occupied: push "undefined"
+                        PushUndefined();
+                        pushed++;
                         continue;
                     }
 

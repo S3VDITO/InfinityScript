@@ -513,9 +513,19 @@
             int chars = baseAddress + (stringId * 12) + 4;
             var buffer = new byte[MaxStringLength];
             int count = 0;
-            for (; count < MaxStringLength && *(byte*)(chars + count) != 0; count++)
+            for (; count < MaxStringLength; count++)
             {
-                buffer[count] = *(byte*)(chars + count);
+                byte next = *(byte*)(chars + count);
+
+                // a canonical string is printable ASCII: a control byte or a
+                // non-ASCII byte means the entry is corrupt / unterminated —
+                // stop the walk here instead of scanning off the pool
+                if (next == 0 || next < 32 || next > 126)
+                {
+                    break;
+                }
+
+                buffer[count] = next;
             }
 
             return Encoding.ASCII.GetString(buffer, 0, count);

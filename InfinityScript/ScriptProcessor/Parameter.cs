@@ -166,6 +166,9 @@
                 Parameter parameter = parameters[index];
                 if (parameter == null || parameter.IsNull || parameter.Type == default)
                 {
+                    // keeps the positional slot occupied with GSC "undefined"
+                    Function.PushUndefined();
+                    pushed++;
                     continue;
                 }
 
@@ -187,10 +190,12 @@
             {
                 case VariableType.Entity:
                     // HudElem is not an Entity; it wraps one. A wrapper without
-                    // a backing entity (UIParent) pushes nothing.
+                    // a backing entity (UIParent) pushes "undefined" so the
+                    // argument keeps its positional slot.
                     Entity entity = InternalValue is HudElem hudElem ? hudElem.Entity : (Entity)InternalValue;
                     if (entity == null)
                     {
+                        Function.PushUndefined();
                         break;
                     }
 
