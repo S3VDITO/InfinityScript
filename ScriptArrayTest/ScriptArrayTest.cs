@@ -18,15 +18,29 @@
         private int _frames;
 
         private static Entity _bot;
+        private static Entity _human;
+        private static bool _humanDone;
 
         public ScriptArrayTest()
         {
-            // first bot (EntRef < 10) — probe target for the GSC-field read test
+            // probe targets: first bot (EntRef < 10) and first human (EntRef >= 10).
+            // The stock spawnPlayer creates pers/sessionteam only for entities
+            // that went through the stock spawn chain — humans, not native bots.
             PlayerConnected += player =>
             {
-                if (_bot == null && player.EntRef >= 0 && player.EntRef < 10)
+                if (player.EntRef >= 0 && player.EntRef < 10)
                 {
-                    _bot = player;
+                    if (_bot == null)
+                    {
+                        _bot = player;
+                    }
+                }
+                else if (player.EntRef >= 10 && !player.Name.StartsWith("bot", StringComparison.OrdinalIgnoreCase))
+                {
+                    // a real human — the native bots also take slots ≥ 10 but
+                    // their names start with "bot" and they bypass stock spawn
+                    _human = player;
+                    Log("human connected: entRef=" + player.EntRef + " name=" + player.Name);
                 }
             };
 
@@ -52,7 +66,28 @@
                 Run("T2", TestKeys);
                 Run("T3", TestAverage);
                 Run("T4", TestBulletTrace);
+                if (_bot != null)
+                {
+                    Run("T5-bot", () => TestGscField(_bot));
+                }
+
                 File.AppendAllText(LogPath, "=== done (frame " + _frames + ") ===" + Environment.NewLine);
+            }
+
+            // probe the human every 600 frames until his pers tree shows up
+            // (stock spawnPlayer creates it when he spawns)
+            if (_human != null && !_humanDone && _frames % 600 == 0 && _frames > 0)
+            {
+                Run("T5-human@" + _frames, () =>
+                {
+                    TestGscField(_human);
+                    Parameter pers = _human.GetGscField("pers");
+                    if (pers != null && pers.Type == VariableType.Array)
+                    {
+                        _humanDone = true;
+                        Log("T5-human: pers tree found ✓");
+                    }
+                });
             }
 
             // T5 runs later: the gametype sets bot script fields (sessionteam)
@@ -138,6 +173,32 @@
             {
                 int n = Math.Min(40, names.Count - i);
                 Log("T5 fields[" + i + "+" + n + "]=" + string.Join(",", names.GetRange(i, n)));
+            }
+
+            // pers: the stock persistent-killstreak array (self.pers["killstreaks"][slot].available)
+            Parameter pers = fields["pers"];
+            if (pers != null && pers.Type == VariableType.Array)
+            {
+                ScriptArray persArr = pers.As<ScriptArray>();
+                Log("T5 pers Count=" + persArr.Count + " keys=[" + string.Join(",", persArr.Keys) + "]");
+
+                ScriptArray killstreaks = persArr["killstreaks"].As<ScriptArray>();
+                if (killstreaks != null)
+                {
+                    Log("T5 pers.killstreaks Count=" + killstreaks.Count);
+                    foreach (Parameter slotKey in killstreaks.Keys)
+                    {
+                        ScriptArray slot = killstreaks[slotKey].As<ScriptArray>();
+                        Log("T5 pers.killstreaks[" + slotKey + "] = " + (slot == null ? "<null>" : slot.ToString()));
+                    }
+                }
+
+                Parameter curStreak = persArr["cur_kill_streak"];
+                Log("T5 pers[cur_kill_streak]=" + (curStreak == null ? "<null>" : curStreak.Type + ": " + curStreak));
+            }
+            else
+            {
+                Log("T5 pers=" + (pers == null ? "<null>" : "type " + pers.Type));
             }
 
             foreach (string probe in new[] { "score", "sessionteam", "assistedCapture", "KILLSTREAKS_ESCORT_AIRDROP" })

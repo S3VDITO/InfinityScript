@@ -1,7 +1,8 @@
-﻿namespace InfinityScript
+namespace InfinityScript
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.InteropServices;
     using System.Text;
 
     /// <summary>
@@ -329,7 +330,67 @@
 
             return sb.Length == 0 ? "<no objects with string keys>" : sb.ToString();
         }
-        /// <summary>Dumps the raw entity-variable state (cache, object record, child keys) — diagnostics.</summary>
+        /// <summary>Object-table kind byte: freed/recycled entry.</summary>
+        internal const int KindFreed = 24;
+
+        // GetVariableForEntref (0x4DB450, cdecl): classNum/entNum -> the
+        // entity's VM variable id (creates + caches it on first use - the
+        // stock path every GSC entity access goes through).
+        private const int GetVarForEntrefRva = 0x4DB450 - 0x400000;
+        private static int _gvfeAddress;
+        private static GetVariableForEntrefDelegate _gvfe;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int GetVariableForEntrefDelegate(int classNum, int entNum);
+
+        /// <summary>Resolves an entity's VM variable id through the engine (creates it on first use).</summary>
+        private static unsafe int GetVariableForEntref(int classNum, int entNum)
+        {
+            if (_gvfe == null)
+            {
+                int exeBase = GameInterface.GetModuleHandle("iw5mp_server.exe");
+                if (exeBase == 0)
+                {
+                    throw new InvalidOperationException("iw5mp_server.exe is not loaded.");
+                }
+
+                _gvfeAddress = exeBase + GetVarForEntrefRva;
+                _gvfe = (GetVariableForEntrefDelegate)Marshal.GetDelegateForFunctionPointer(new IntPtr(_gvfeAddress), typeof(GetVariableForEntrefDelegate));
+            }
+
+            return _gvfe(classNum, entNum);
+        }
+
+        /// <summary>
+        /// Wraps the GSC variable object of an entity: GetVariableForEntref
+        /// resolves/creates the entity's VM variable (kind 21 for players) -
+        /// its children are the entity's script fields set from GSC code.
+        /// Null when the entity has no variable and one cannot be created.
+        /// </summary>
+        public static unsafe ScriptArray FromEntity(Entity entity)
+        {
+            if (entity == null || entity.EntRef < 0)
+            {
+                return null;
+            }
+
+            int varId = GetVariableForEntref((entity.EntRef >> 16) & 0xFFFF, entity.EntRef & 0xFFFF);
+            if (varId <= 0 || varId >= MaxVarId)
+            {
+                return null;
+            }
+
+            int record = ObjectTable + (varId * 8);
+            byte kind = *(byte*)(record + ObjKindOffset);
+            if (kind != KindEntity && kind != KindArray && kind != KindStruct)
+            {
+                return null;
+            }
+
+            return new ScriptArray(varId, kind);
+        }
+
+        /// <summary>Dumps the raw entity-variable state - diagnostics.</summary>
         public static unsafe string DumpEntityFields(Entity entity)
         {
             if (entity == null || entity.EntRef < 0)
@@ -337,27 +398,15 @@
                 return "null entity";
             }
 
-            int entNum = entity.EntRef & 0xFFFF;
-            int classNum = (entity.EntRef >> 16) & 0xFFFF;
-            int containerVarId = *(ushort*)(EntityVarCache + (entNum * 12));
-            string container = containerVarId == 0 || containerVarId >= MaxVarId
-                ? $"containerVarId={containerVarId} (cache empty/out of range)"
-                : DumpVarFields(containerVarId);
-
-            ScriptArray fields = FromEntity(entity);
-            string resolved = fields == null
-                ? "entity var <unresolved>"
-                : "entity var=" + DumpVarFields(fields.VarId);
-
-            return $"entNum={entNum} classNum={classNum} {container} | {resolved}";
+            int varId = GetVariableForEntref((entity.EntRef >> 16) & 0xFFFF, entity.EntRef & 0xFFFF);
+            return "varId=" + DumpVarFields(varId);
         }
-
-        /// <summary>Dumps the raw variable record and its child keys for an arbitrary varId — diagnostics.</summary>
+        /// <summary>Dumps the raw variable record and its child keys for an arbitrary varId - diagnostics.</summary>
         public static unsafe string DumpVarFields(int varId)
         {
             if (varId == 0 || varId >= MaxVarId)
             {
-                return $"varId={varId} out of range";
+                return "varId=" + varId + " out of range";
             }
 
             int record = ObjectTable + (varId * 8);
@@ -368,9 +417,8 @@
             int pool = (varId & 1) * MaxChildSlot;
 
             var sb = new StringBuilder();
-            sb.Append($"varId={varId} kind={kind} refcnt={*(ushort*)record} size={*(ushort*)(record + ObjSizeOffset)} first={first} last={last}");
+            sb.Append("varId=" + varId + " kind=" + kind + " refcnt=" + *(ushort*)record + " size=" + *(ushort*)(record + ObjSizeOffset) + " first=" + first + " last=" + last);
 
-            // children are newest-first: enumerate oldest -> newest from the tail
             ushort slot = *(ushort*)(order + 2);
             var keys = new List<string>();
             for (int guard = 0; slot != 0 && guard < MaxSiblingWalk; guard++)
@@ -380,15 +428,12 @@
                 int key24 = (*(ushort*)(addr + ChildKeyHighOffset) << 8) | *(byte*)(addr + ChildKeyLowOffset);
                 int value = *(int*)(addr + ChildValueOffset);
                 string keyName = key24 < KeyStringMax ? ReadCanonicalString(key24) : null;
+                int targetKind = type == 1 && value > 0 && value < MaxVarId ? *(byte*)(ObjectTable + (value * 8) + ObjKindOffset) : -1;
 
                 string valueText;
                 switch (type)
                 {
-                    case 1:
-                        valueText = value > 0 && value < MaxVarId
-                            ? "obj:" + value.ToString("X") + "(k" + *(byte*)(ObjectTable + (value * 8) + ObjKindOffset) + ")"
-                            : "obj:?";
-                        break;
+                    case 1: valueText = "obj:" + value.ToString("X") + (targetKind >= 0 ? "(k" + targetKind + ")" : ""); break;
                     case 2:
                     case 3: valueText = "str:" + ReadCanonicalString(value); break;
                     case 4: valueText = "ptr:" + value.ToString("X"); break;
@@ -397,93 +442,13 @@
                     default: valueText = "-"; break;
                 }
 
-                keys.Add($"{slot}:t{type}:k{key24:X}:{keyName ?? "?"}={valueText}");
-                if (keys.Count >= 30)
-                {
-                    sb.Append(" ...");
-                    break;
-                }
-
+                keys.Add(slot + ":t" + type + ":k" + key24 + ":" + (keyName ?? "?") + "=" + valueText);
                 slot = *(ushort*)(addr + ChildNextOffset);
             }
 
             sb.Append(" children[").Append(keys.Count).Append("]=").Append(keys.Count == 0 ? "<none>" : string.Join("; ", keys));
             return sb.ToString();
         }
-
-        /// <summary>Object-table kind byte: freed/recycled entry.</summary>
-        internal const int KindFreed = 24;
-
-        /// <summary>
-        /// Wraps the GSC variable object of an entity: GetVariableForEntref
-        /// keeps a per-entnum CONTAINER object (cache u16 @ 0x78D2A2 +
-        /// entNum*12) whose child keyed (classNum - 0x800000) & 0xFFFFFF is
-        /// the entity's own variable. Null when the entity has no script
-        /// variable or the cache/container is stale.
-        /// </summary>
-        public static unsafe ScriptArray FromEntity(Entity entity)
-        {
-            if (entity == null || entity.EntRef < 0)
-            {
-                return null;
-            }
-
-            int entNum = entity.EntRef & 0xFFFF;
-            int classNum = (entity.EntRef >> 16) & 0xFFFF;
-            int containerVarId = *(ushort*)(EntityVarCache + (entNum * 12));
-            if (containerVarId == 0 || containerVarId >= MaxVarId)
-            {
-                return null;
-            }
-
-            int containerRecord = ObjectTable + (containerVarId * 8);
-            if (*(byte*)(containerRecord + ObjKindOffset) == KindFreed)
-            {
-                return null; // stale cache slot — the container was freed
-            }
-
-            // the entity's own variable is the container child keyed by the
-            // class number (same key math as GetVariableForEntref @ 0x4DB467)
-            int key = (classNum - 0x800000) & 0xFFFFFF;
-            int pool = (containerVarId & 1) * MaxChildSlot;
-
-            // children are newest-first: walk from the tail (last = oldest)
-            // toward newer via the +14 link, same order as ChildSlots
-            ushort slot = *(ushort*)(FirstChildTable + (containerVarId * 4) + 2);
-
-            for (int guard = 0; slot != 0 && guard < MaxSiblingWalk; guard++)
-            {
-                int addr = ChildTable + ((slot + pool) * 16);
-                int key24 = (*(ushort*)(addr + ChildKeyHighOffset) << 8) | *(byte*)(addr + ChildKeyLowOffset);
-                if (key24 == key)
-                {
-                    if (*(byte*)(addr + ChildTypeOffset) != 1)
-                    {
-                        return null;
-                    }
-
-                    int varId = *(int*)(addr + ChildValueOffset);
-                    if (varId == 0 || varId >= MaxVarId)
-                    {
-                        return null;
-                    }
-
-                    int varRecord = ObjectTable + (varId * 8);
-                    byte varKind = *(byte*)(varRecord + ObjKindOffset);
-                    if (varKind == KindFreed)
-                    {
-                        return null;
-                    }
-
-                    return new ScriptArray(varId, varKind);
-                }
-
-                slot = *(ushort*)(addr + ChildNextOffset);
-            }
-
-            return null;
-        }
-
         /// <summary>Wraps an engine VM object by variable id; throws when the id is out of range or not an array/struct.</summary>
         internal static unsafe ScriptArray FromVarId(int varId)
         {
