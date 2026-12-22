@@ -29,7 +29,11 @@ Notes:
 * Engine layouts (object/child tables, child pools, key encodings, canonical strings) were verified by rizin disassembly of `iw5mp_server.exe` 1.4.382.
 * Return values are snapshotted automatically — the engine frees temp return objects when the return stack is cleaned.
 * Arrays are read-only: `PushValue` throws `NotSupportedException`. `VariableType.Array = 7` is a synthetic C#-side marker.
-* `Entity.GetGscField("name")` / `HasGscField("name")` read the GSC script fields set on an entity by GSC code (string-keyed children of its VM variable, resolved through the engine's per-entnum container).
+* `Entity.GetGscField("name")` / `HasGscField("name")` read the GSC script fields set on an entity by GSC code — verified live (239 fields decoded from a test bot; nested arrays walk correctly). Write access to GSC fields is not implemented yet (arrays are read-only in this build).
+* Reading an entity's VM variable goes through the engine's own `GetVariableForEntref` — never a stale cache, and the variable is created on first access exactly like a stock GSC access does.
+* Null / untyped call arguments push the GSC `undefined` value — every argument keeps its positional slot in builtin calls and notifies.
+* `Function.CallRaw` is exception-safe: a failed call resets the entref and cleans the engine stack.
+* Dump diagnostics on `ScriptArray`: `DumpEntityFields(entity)` / `DumpVarFields(varId)` (kinds, keys, values) and `LastStackDiagnostic`.
 
 ## What modified / added
 
