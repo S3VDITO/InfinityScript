@@ -19,6 +19,7 @@
     {
         private const string LogPath = @"C:\Games\Call of Duty - Modern Warfare 3\scripts\remotemortar_test.log";
         private const string MissileWeapon = "remote_mortar_missile_mp";
+        private const string MissileModel = "vehicle_uav_static_mp";
         private const string RideWeapon = "mortar_remote_mp";
         private const string ZoomWeapon = "mortar_remote_zoom_mp";
         private const int MaxAmmo = 14;
@@ -46,6 +47,7 @@
             GSCFunctions.PreCacheItem(MissileWeapon);
             GSCFunctions.PreCacheItem(RideWeapon);
             GSCFunctions.PreCacheItem(ZoomWeapon);
+            GSCFunctions.PreCacheModel(MissileModel);
             _laserFxId = GSCFunctions.LoadFX("misc/laser_glow");
             _explodeFxId = GSCFunctions.LoadFX("explosions/bouncing_betty_explosion");
 
@@ -238,19 +240,53 @@
             _ammo--;
             _lastFireTick = _ticks;
 
-            // adv_predator fire phase: launch from the drone along the rider's
-            // view ray — magicbullet explodes on whatever it meets en route.
+            // recreated missile_settargetent/flightmodedirect: a manually flown
+            // projectile that homes to the LIVE laser point every tick.
             Vector3 from = _drone.Origin - new Vector3(0, 0, 25);
-            Vector3 forward = GSCFunctions.AnglesToForward(_rider.Angles);
-            Vector3 to = _rider.GetEye() + (forward * 15000);
+            Entity missile = GSCFunctions.Spawn("script_model", from);
+            GSCFunctions.SetModel(missile, MissileModel);
+            Entity rider = _rider;
+            OnInterval(50, () => HomingTick(missile, rider));
 
-            Entity missile = GSCFunctions.MagicBullet(MissileWeapon, from, to, _rider);
             GSCFunctions.Earthquake(0.3f, 0.5f, _drone.Origin, 256);
             _rider.PlayLocalSound("reaper_fire");
             _rider.SetClientDvar("ui_reaper_ammoCount", _ammo);
             _fires++;
-            Log("FIRE " + _fires + "/" + MaxAmmo + " from=" + from + " along=" + forward +
-                " missile=" + (missile == null ? "<null>" : missile.EntRef.ToString()));
+            Log("FIRE " + _fires + "/" + MaxAmmo + " from=" + from + " missile=" +
+                (missile == null ? "<null>" : missile.EntRef.ToString()));
+        }
+
+        private bool HomingTick(Entity missile, Entity rider)
+        {
+            if (!_riding)
+            {
+                return false;
+            }
+
+            try
+            {
+                Vector3 to = _target.Origin;   // the LIVE laser point — true guidance
+                Vector3 pos = missile.Origin;
+                Vector3 dir = to - pos;
+                float dist = dir.Length();
+                const float step = 300f;       // 6000 u/s at 50 ms
+
+                if (dist <= step)
+                {
+                    GSCFunctions.PlayFX(_explodeFxId, to);
+                    GSCFunctions.RadiusDamage(to, 384, 600, 300, rider, "MOD_EXPLOSIVE", MissileWeapon);
+                    GSCFunctions.Delete(missile);
+                    return false;
+                }
+
+                dir.Normalize();
+                missile.Origin = pos + (dir * step);
+                return true;
+            }
+            catch
+            {
+                return false; // missile entity is gone
+            }
         }
 
         private void EndRide()

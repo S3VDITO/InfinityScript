@@ -80,5 +80,11 @@
             Function.Call(ScriptNames.FunctionList.isexplosivedamagemod, mod);
             return Function.GetReturnsAsBool();
         }
+
+        /// <summary>Splash damage (stock signature: origin, radius, max, min, attacker, mod, weapon).</summary>
+        public static void RadiusDamage(Vector3 position, int radius, int maxDamage, int minDamage, Entity attacker, string damageMod, string weapon)
+        {
+            Function.Call(ScriptNames.FunctionList.radiusdamage, position, radius, maxDamage, minDamage, attacker, damageMod, weapon);
+        }
     }
 }
