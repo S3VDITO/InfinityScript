@@ -42,6 +42,8 @@
         private bool _riding;
         private bool _zoomed;
         private bool _adsPrev;
+        private bool _thermal = true;
+        private bool _usePrev;
         private readonly List<Entity> _missiles = new List<Entity>();
 
         public RemoteMortarTest()
@@ -127,7 +129,8 @@
             _zoomed = false;
             _adsPrev = false;
             _riding = true;
-            Log("START rider=" + player.EntRef + " (" + player.Name + ") rig=" + (rig != null) + " drone@" + (rigPos + offset));
+            Log("START rider=" + player.EntRef + " (" + player.Name + ") rig=" + (rig != null) + " drone@" + (rigPos + offset) +
+                " eye@" + player.GetEye() + " angles@" + player.Angles);
 
             player.GiveWeapon(RideWeapon);
             player.SwitchToWeapon(RideWeapon);
@@ -138,7 +141,9 @@
             {
                 try
                 {
-                    _rider.SetPlayerAngles(GSCFunctions.VectorToAngles(rigPos - _rider.GetEye()));
+                    Vector3 look = GSCFunctions.VectorToAngles(rigPos - _rider.GetEye());
+                    _rider.SetPlayerAngles(look);
+                    Log("lookcenter: set " + look + " now=" + _rider.Angles + " eye=" + _rider.GetEye());
                 }
                 catch (Exception ex)
                 {
@@ -150,6 +155,8 @@
             player.DisableWeaponSwitch();
             player.ThermalVisionOn();
             player.ThermalVisionFOFOverlayOn();
+            _thermal = true;
+            _usePrev = false;
             player.SetClientDvar("ui_reaper_ammoCount", _ammo);
 
             OnInterval(50, Tick);
@@ -223,9 +230,31 @@
 
                 _adsPrev = ads;
 
+                // thermal toggle on USE button (edge-triggered like the zoom)
+                bool use = _rider.UseButtonPressed();
+                if (use && !_usePrev)
+                {
+                    _thermal = !_thermal;
+                    if (_thermal)
+                    {
+                        _rider.ThermalVisionOn();
+                        _rider.ThermalVisionFOFOverlayOn();
+                    }
+                    else
+                    {
+                        _rider.ThermalVisionOff();
+                        _rider.ThermalVisionFOFOverlayOff();
+                    }
+
+                    Log("thermal " + (_thermal ? "on" : "off"));
+                }
+
+                _usePrev = use;
+
                 if (_ticks % 40 == 0)
                 {
-                    Log("tick " + _ticks + " keys=[" + string.Join(",", trace.Keys) + "] pos=" +
+                    Log("tick " + _ticks + " angles=" + _rider.Angles + " eye=" + _rider.GetEye() +
+                        " keys=[" + string.Join(",", trace.Keys) + "] pos=" +
                         (position == null ? "<null>" : position.ToString()) + " missiles=" + _missiles.Count);
                 }
 
@@ -281,7 +310,7 @@
             _rider.PlayLocalSound("reaper_fire");
             _rider.SetClientDvar("ui_reaper_ammoCount", _ammo);
             _fires++;
-            Log("FIRE " + _fires + "/" + MaxAmmo + " to=" + to +
+            Log("FIRE " + _fires + "/" + MaxAmmo + " from=" + from + " to=" + to +
                 " missile=" + (missile == null ? "<null>" : missile.EntRef.ToString()));
         }
 
