@@ -1,6 +1,7 @@
 ﻿namespace ScriptArrayTest
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using InfinityScript;
 
@@ -114,10 +115,35 @@
         /// </summary>
         private static void TestGscField(Entity bot)
         {
-            Parameter team = bot.GetGscField("sessionteam");
-            Log("T5 gscfield sessionteam=" + (team == null ? "<null>" : team.Type + ": " + team));
-            Log("T5 hasGscField('sessionteam')=" + bot.HasGscField("sessionteam") +
-                " hasGscField('nonexistent_field')=" + bot.HasGscField("nonexistent_field_xyz"));
+            ScriptArray fields = ScriptArray.FromEntity(bot);
+            if (fields == null)
+            {
+                Log("T5 entity has no VM variable");
+                return;
+            }
+
+            Log("T5 varId=" + fields.VarId + " Count=" + fields.Count);
+
+            var names = new List<string>();
+            foreach (Parameter key in fields.Keys)
+            {
+                if (key != null && key.Type == VariableType.String)
+                {
+                    names.Add(key.As<string>() ?? string.Empty);
+                }
+            }
+
+            for (int i = 0; i < names.Count; i += 40)
+            {
+                int n = Math.Min(40, names.Count - i);
+                Log("T5 fields[" + i + "+" + n + "]=" + string.Join(",", names.GetRange(i, n)));
+            }
+
+            foreach (string probe in new[] { "score", "kills", "deaths", "sessionteam", "name", "rank" })
+            {
+                Parameter value = fields[probe];
+                Log("T5 probe " + probe + "=" + (value == null ? "<null>" : value.Type + ": " + value));
+            }
         }
 
         private static void TestBulletTrace()

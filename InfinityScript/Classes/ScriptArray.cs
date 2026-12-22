@@ -276,14 +276,148 @@
             return null;
         }
 
+        /// <summary>Raw hexdump of the per-entity variable cache table — diagnostics.</summary>
+        public static unsafe string DumpEntityVarCache(int fromEntNum, int toEntNum)
+        {
+            var sb = new StringBuilder();
+            for (int entNum = fromEntNum; entNum <= toEntNum; entNum++)
+            {
+                int record = EntityVarCache + (entNum * 12);
+                sb.Append($"ent[{entNum}]=").Append(*(ushort*)record).Append(",").Append(*(ushort*)(record + 2))
+                  .Append(",").Append(*(ushort*)(record + 4)).Append(",").Append(*(ushort*)(record + 6))
+                  .Append(",").Append(*(ushort*)(record + 8)).Append(",").Append(*(ushort*)(record + 10)).Append(" ");
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>Scans varIds and reports kind/child counts/first string keys — finds live objects (level, clients) — diagnostics.</summary>
+        public static unsafe string ScanVarIds(int fromVarId, int toVarId)
+        {
+            var sb = new StringBuilder();
+            for (int varId = fromVarId; varId <= toVarId; varId++)
+            {
+                int record = ObjectTable + (varId * 8);
+                byte kind = *(byte*)(record + ObjKindOffset);
+                ushort first = *(ushort*)(FirstChildTable + (varId * 4));
+                int pool = (varId & 1) * MaxChildSlot;
+                int children = 0;
+                var keys = new List<string>();
+                ushort slot = first;
+                for (int guard = 0; slot != 0 && guard < 400 && children < 6; guard++)
+                {
+                    int addr = ChildTable + ((slot + pool) * 16);
+                    int key24 = (*(ushort*)(addr + ChildKeyHighOffset) << 8) | *(byte*)(addr + ChildKeyLowOffset);
+                    if (key24 < KeyStringMax)
+                    {
+                        string name = ReadCanonicalString(key24);
+                        if (!string.IsNullOrEmpty(name))
+                        {
+                            keys.Add(name);
+                            children++;
+                        }
+                    }
+
+                    slot = *(ushort*)(addr + ChildNextOffset);
+                }
+
+                if (kind != KindFreed && keys.Count > 0)
+                {
+                    sb.Append($"var{varId}:k{kind}:").Append(string.Join(",", keys)).Append(" ");
+                }
+            }
+
+            return sb.Length == 0 ? "<no objects with string keys>" : sb.ToString();
+        }
+        /// <summary>Dumps the raw entity-variable state (cache, object record, child keys) — diagnostics.</summary>
+        public static unsafe string DumpEntityFields(Entity entity)
+        {
+            if (entity == null || entity.EntRef < 0)
+            {
+                return "null entity";
+            }
+
+            int entNum = entity.EntRef & 0xFFFF;
+            int classNum = (entity.EntRef >> 16) & 0xFFFF;
+            int containerVarId = *(ushort*)(EntityVarCache + (entNum * 12));
+            string container = containerVarId == 0 || containerVarId >= MaxVarId
+                ? $"containerVarId={containerVarId} (cache empty/out of range)"
+                : DumpVarFields(containerVarId);
+
+            ScriptArray fields = FromEntity(entity);
+            string resolved = fields == null
+                ? "entity var <unresolved>"
+                : "entity var=" + DumpVarFields(fields.VarId);
+
+            return $"entNum={entNum} classNum={classNum} {container} | {resolved}";
+        }
+
+        /// <summary>Dumps the raw variable record and its child keys for an arbitrary varId — diagnostics.</summary>
+        public static unsafe string DumpVarFields(int varId)
+        {
+            if (varId == 0 || varId >= MaxVarId)
+            {
+                return $"varId={varId} out of range";
+            }
+
+            int record = ObjectTable + (varId * 8);
+            int order = FirstChildTable + (varId * 4);
+            byte kind = *(byte*)(record + ObjKindOffset);
+            ushort first = *(ushort*)order;
+            ushort last = *(ushort*)(order + 2);
+            int pool = (varId & 1) * MaxChildSlot;
+
+            var sb = new StringBuilder();
+            sb.Append($"varId={varId} kind={kind} refcnt={*(ushort*)record} size={*(ushort*)(record + ObjSizeOffset)} first={first} last={last}");
+
+            // children are newest-first: enumerate oldest -> newest from the tail
+            ushort slot = *(ushort*)(order + 2);
+            var keys = new List<string>();
+            for (int guard = 0; slot != 0 && guard < MaxSiblingWalk; guard++)
+            {
+                int addr = ChildTable + ((slot + pool) * 16);
+                int type = *(byte*)(addr + ChildTypeOffset);
+                int key24 = (*(ushort*)(addr + ChildKeyHighOffset) << 8) | *(byte*)(addr + ChildKeyLowOffset);
+                int value = *(int*)(addr + ChildValueOffset);
+                string keyName = key24 < KeyStringMax ? ReadCanonicalString(key24) : null;
+
+                string valueText;
+                switch (type)
+                {
+                    case 1: valueText = "obj:" + value.ToString("X"); break;
+                    case 2:
+                    case 3: valueText = "str:" + ReadCanonicalString(value); break;
+                    case 4: valueText = "ptr:" + value.ToString("X"); break;
+                    case 5: valueText = "f:" + (*(float*)(addr + ChildValueOffset)).ToString("0.##"); break;
+                    case 6: valueText = value.ToString(); break;
+                    default: valueText = "-"; break;
+                }
+
+                keys.Add($"{slot}:t{type}:k{key24:X}:{keyName ?? "?"}={valueText}");
+                if (keys.Count >= 30)
+                {
+                    sb.Append(" ...");
+                    break;
+                }
+
+                slot = *(ushort*)(addr + ChildNextOffset);
+            }
+
+            sb.Append(" children[").Append(keys.Count).Append("]=").Append(keys.Count == 0 ? "<none>" : string.Join("; ", keys));
+            return sb.ToString();
+        }
+
+        /// <summary>Object-table kind byte: freed/recycled entry.</summary>
+        internal const int KindFreed = 24;
+
         /// <summary>
-        /// Wraps the GSC variable object of an entity (kind 21): its children
-        /// are the entity's script fields set from GSC code (string-keyed).
-        /// The variable id comes from the engine's per-entity cache
-        /// (u16 @ 0x78D2A2 + entNum * 12). Null when the entity has no
-        /// script variable yet.
+        /// Wraps the GSC variable object of an entity: GetVariableForEntref
+        /// keeps a per-entnum CONTAINER object (cache u16 @ 0x78D2A2 +
+        /// entNum*12) whose child keyed (classNum - 0x800000) & 0xFFFFFF is
+        /// the entity's own variable. Null when the entity has no script
+        /// variable or the cache/container is stale.
         /// </summary>
-        internal static unsafe ScriptArray FromEntity(Entity entity)
+        public static unsafe ScriptArray FromEntity(Entity entity)
         {
             if (entity == null || entity.EntRef < 0)
             {
@@ -291,20 +425,59 @@
             }
 
             int entNum = entity.EntRef & 0xFFFF;
-            int varId = *(ushort*)(EntityVarCache + (entNum * 12));
-            if (varId == 0 || varId >= MaxVarId)
+            int classNum = (entity.EntRef >> 16) & 0xFFFF;
+            int containerVarId = *(ushort*)(EntityVarCache + (entNum * 12));
+            if (containerVarId == 0 || containerVarId >= MaxVarId)
             {
                 return null;
             }
 
-            int record = ObjectTable + (varId * 8);
-            byte kind = *(byte*)(record + ObjKindOffset);
-            if (kind != KindEntity && kind != KindArray && kind != KindStruct)
+            int containerRecord = ObjectTable + (containerVarId * 8);
+            if (*(byte*)(containerRecord + ObjKindOffset) == KindFreed)
             {
-                return null;
+                return null; // stale cache slot — the container was freed
             }
 
-            return new ScriptArray(varId, kind);
+            // the entity's own variable is the container child keyed by the
+            // class number (same key math as GetVariableForEntref @ 0x4DB467)
+            int key = (classNum - 0x800000) & 0xFFFFFF;
+            int pool = (containerVarId & 1) * MaxChildSlot;
+
+            // children are newest-first: walk from the tail (last = oldest)
+            // toward newer via the +14 link, same order as ChildSlots
+            ushort slot = *(ushort*)(FirstChildTable + (containerVarId * 4) + 2);
+
+            for (int guard = 0; slot != 0 && guard < MaxSiblingWalk; guard++)
+            {
+                int addr = ChildTable + ((slot + pool) * 16);
+                int key24 = (*(ushort*)(addr + ChildKeyHighOffset) << 8) | *(byte*)(addr + ChildKeyLowOffset);
+                if (key24 == key)
+                {
+                    if (*(byte*)(addr + ChildTypeOffset) != 1)
+                    {
+                        return null;
+                    }
+
+                    int varId = *(int*)(addr + ChildValueOffset);
+                    if (varId == 0 || varId >= MaxVarId)
+                    {
+                        return null;
+                    }
+
+                    int varRecord = ObjectTable + (varId * 8);
+                    byte varKind = *(byte*)(varRecord + ObjKindOffset);
+                    if (varKind == KindFreed)
+                    {
+                        return null;
+                    }
+
+                    return new ScriptArray(varId, varKind);
+                }
+
+                slot = *(ushort*)(addr + ChildNextOffset);
+            }
+
+            return null;
         }
 
         /// <summary>Wraps an engine VM object by variable id; throws when the id is out of range or not an array/struct.</summary>
