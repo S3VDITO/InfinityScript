@@ -30,7 +30,6 @@
         private Entity _drone;
         private Entity _target;
         private Entity _rider;
-        private HudElem _overlay;
         private string _restoreWeapon;
         private int _ammo;
         private int _ticks;
@@ -118,7 +117,7 @@
             _riding = true;
             Log("START rider=" + player.EntRef + " (" + player.Name + ") rig=" + (rig != null) + " drone@" + (rigPos + offset));
 
-            // ride transition: black flash (fullscreen!), ac130 overlay
+            // ride transition: black flash (fullscreen!) — mortar_remote weapon draws its own overlay
             HudElem black = HudElem.CreateIcon(player, "black", 640, 480);
             black.AlignX = HudElem.XAlignments.Left;
             black.AlignY = HudElem.YAlignments.Top;
@@ -128,13 +127,6 @@
             black.Alpha = 1;
             black.FadeOverTime(1.0f);
             AfterDelay(1200, () => GSCFunctions.Delete(black.Entity));
-            _overlay = HudElem.CreateIcon(player, "ac130_overlay_105mm", 640, 480);
-            _overlay.AlignX = HudElem.XAlignments.Left;
-            _overlay.AlignY = HudElem.YAlignments.Top;
-            _overlay.HorzAlign = HudElem.HorzAlignments.Fullscreen;
-            _overlay.VertAlign = HudElem.VertAlignments.Fullscreen;
-            _overlay.Sort = -10;
-            _overlay.Archived = true;
 
             player.GiveWeapon(RideWeapon);
             player.SwitchToWeapon(RideWeapon);
@@ -244,13 +236,6 @@
 
             _riding = false;
             Log("END: ticks=" + _ticks + " fired=" + _fires);
-
-            if (_overlay != null)
-            {
-                GSCFunctions.Delete(_overlay.Entity);
-                _overlay = null;
-            }
-
             GSCFunctions.Delete(_drone);
             GSCFunctions.Delete(_target);
             _rider.ThermalVisionOff();
