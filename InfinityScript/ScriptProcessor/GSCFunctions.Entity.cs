@@ -648,5 +648,11 @@
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.helicopter_setdamagestate, state);
         }
+
+        public static void RotateYaw(this Entity entity, float angle, float time)
+        {
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.rotateyaw, angle, time);
+        }
     }
 }

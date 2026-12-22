@@ -28,6 +28,7 @@
         private const float OrbitDistance = 6100f;
 
         private Entity _drone;
+        private Entity _rig;
         private Entity _target;
         private Entity _rider;
         private string _restoreWeapon;
@@ -89,28 +90,38 @@
             _rider = player;
             _restoreWeapon = player.GetCurrentWeapon();
 
-            // spawnremote: orbit position around the uav rig. The stock rig is
-            // script-spawned by _uav.gsc (targetname "uavrig_script_model") and
-            // does not exist in our setup — fall back to orbiting above the rider.
-            Entity rig = GSCFunctions.GetEnt("uavrig", "targetname");
+            // spawnremote + rotateuavrig: the drone is linked to the (stock
+            // script-spawned) uav rig, which rotates -360° per 60 s — the linked
+            // view slowly drifts around the map. Reuse the stock rig when it
+            // exists (targetname "uavrig_script_model"), else spawn our own
+            // invisible one above the rider's ground spot.
+            Entity rig = GSCFunctions.GetEnt("uavrig_script_model", "targetname");
             Vector3 rigPos = rig == null ? player.Origin : rig.Origin;
             Vector3 offset = new Vector3(OrbitDistance, 0, OrbitHeight);
             offset.Normalize();
             offset *= OrbitDistance;
 
-            if (rig != null)
+            if (rig == null)
             {
-                _drone = GSCFunctions.Spawn("script_model", rig.Origin);
-                GSCFunctions.LinkTo(_drone, rig, "tag_origin", offset, new Vector3(0, -90, 10));
-            }
-            else
-            {
-                _drone = GSCFunctions.Spawn("script_model", rigPos + offset);
-                _drone.Angles = new Vector3(0, -90, 10);
+                rig = GSCFunctions.Spawn("script_model", rigPos);
+                rig.Angles = new Vector3(0, 115, 0); // stock rig orientation
+                _rig = rig;
             }
 
+            _drone = GSCFunctions.Spawn("script_model", rigPos);
+            GSCFunctions.LinkTo(_drone, rig, "tag_origin", offset, new Vector3(0, -90, 10));
             GSCFunctions.SetModel(_drone, "vehicle_predator_b");
             _target = GSCFunctions.Spawn("script_model", rigPos + offset);
+
+            if (_rig != null)
+            {
+                rig.RotateYaw(-360f, 60f);
+                OnInterval(60000, () =>
+                {
+                    rig.RotateYaw(-360f, 60f);
+                    return _riding;
+                });
+            }
             _ammo = MaxAmmo;
             _ticks = 0;
             _fires = 0;
@@ -232,6 +243,12 @@
             Log("END: ticks=" + _ticks + " fired=" + _fires);
             GSCFunctions.Delete(_drone);
             GSCFunctions.Delete(_target);
+
+            if (_rig != null)
+            {
+                GSCFunctions.Delete(_rig);
+                _rig = null;
+            }
             _rider.ThermalVisionOff();
             _rider.ThermalVisionFOFOverlayOff();
             _rider.EnableWeaponSwitch();
