@@ -178,7 +178,7 @@
                 // ignore the ray hits the drone's own model (the laser would
                 // stick to the hull ~1500 units from the origin).
                 Vector3 eye = _rider.GetEye();
-                Vector3 forward = GSCFunctions.AnglesToForward(_rider.Angles);
+                Vector3 forward = GSCFunctions.AnglesToForward(_rider.GetPlayerAngles());
                 ScriptArray trace = GSCFunctions.BulletTrace(eye, eye + (forward * 15000), false, _drone);
                 Parameter position = trace["position"];
                 if (position != null && position.Type == VariableType.Vector)
@@ -253,7 +253,7 @@
 
                 if (_ticks % 40 == 0)
                 {
-                    Log("tick " + _ticks + " angles=" + _rider.Angles + " eye=" + _rider.GetEye() +
+                    Log("tick " + _ticks + " angles=" + _rider.GetPlayerAngles() + " eye=" + _rider.GetEye() +
                         " keys=[" + string.Join(",", trace.Keys) + "] pos=" +
                         (position == null ? "<null>" : position.ToString()) + " missiles=" + _missiles.Count);
                 }
@@ -294,7 +294,7 @@
             // camera (the view link moves the eye to the drone), toward the
             // laser point — then engine-guided via SetTargetPos retargeting.
             Vector3 eye = _rider.GetEye();
-            Vector3 angles = _rider.Angles;
+            Vector3 angles = _rider.GetPlayerAngles();
             Vector3 from = eye + (GSCFunctions.AnglesToForward(angles) * 100) + (GSCFunctions.AnglesToRight(angles) * -100);
             Vector3 to = _target.Origin;
             Entity missile = GSCFunctions.MagicBullet(MissileWeapon, from, to, _rider);
