@@ -7,10 +7,10 @@
     // In-game menu open/close helpers.
     public static partial class GSCFunctions
     {
-        public static Vector3 AngleClamp180(float angle)
+        public static float AngleClamp180(float angle)
         {
             Function.Call(ScriptNames.FunctionList.angleclamp180, angle);
-            return Function.GetReturnsAsVector3();
+            return Function.GetReturnsAsFloat();
         }
 
         public static void OpenPopUpMenu(this Entity entity, string menu)

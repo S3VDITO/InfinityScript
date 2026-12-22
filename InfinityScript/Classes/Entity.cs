@@ -297,9 +297,9 @@
             get => (string)GetField(FieldName);
             set
             {
-                // Entity wrappers can legitimately be null (e.g. a Parameter
-                // cast), so instance members guard with `this == null`.
-                if (this == null || !IsPlayer || value.Length > MaxNameLength)
+                // Null / over-length names are ignored (the buffers are
+                // null-terminated below anyway).
+                if (!IsPlayer || string.IsNullOrEmpty(value) || value.Length > MaxNameLength)
                 {
                     return;
                 }
@@ -317,7 +317,7 @@
         {
             get
             {
-                if (this == null || !IsPlayer)
+                if (!IsPlayer)
                 {
                     return null;
                 }
@@ -327,7 +327,7 @@
 
             set
             {
-                if (this == null || !IsPlayer || value.Length > MaxClanTagLength)
+                if (!IsPlayer || string.IsNullOrEmpty(value) || value.Length > MaxClanTagLength)
                 {
                     return;
                 }
@@ -344,7 +344,7 @@
         {
             get
             {
-                if (this == null || !IsPlayer)
+                if (!IsPlayer)
                 {
                     return null;
                 }
@@ -354,7 +354,7 @@
 
             set
             {
-                if (this == null || !IsPlayer || value.Length > MaxCardTitleLength)
+                if (!IsPlayer || string.IsNullOrEmpty(value) || value.Length > MaxCardTitleLength)
                 {
                     return;
                 }
@@ -418,6 +418,13 @@
         /// </summary>
         public void SetField(int fieldID, Parameter value)
         {
+            // Nothing to push: pushing nothing and then letting Script_SetField
+            // consume whatever sits on the stack would write a stale value.
+            if (value == null || value.IsNull || value.Type == default)
+            {
+                return;
+            }
+
             value.PushValue();
             GameInterface.Script_SetField(EntRef, fieldID);
         }
@@ -435,8 +442,8 @@
         /// </summary>
         public void Notify(string type, params Parameter[] parameters)
         {
-            Parameter.PushReversed(parameters);
-            GameInterface.Script_NotifyNum(EntRef, type, parameters.Length);
+            int pushed = Parameter.PushReversed(parameters);
+            GameInterface.Script_NotifyNum(EntRef, type, pushed);
         }
 
         public override string ToString() =>

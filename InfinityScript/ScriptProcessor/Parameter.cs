@@ -140,23 +140,40 @@
                 return typed;
             }
 
+            if (InternalValue == null)
+            {
+                return default;
+            }
+
             return (T)Convert.ChangeType(InternalValue, typeof(T));
         }
 
         public override string ToString() =>
-            InternalValue.ToString();
+            InternalValue?.ToString() ?? string.Empty;
 
         /// <summary>
         /// Pushes all parameters onto the engine's script stack in reverse order
         /// (GSC expects arguments right-to-left). Shared by Entity.Notify and
-        /// BaseScript.Notify.
+        /// BaseScript.Notify. Returns the number of parameters actually pushed —
+        /// null / untyped parameters push nothing and must not be counted, or
+        /// GSC handlers would read shifted arguments.
         /// </summary>
-        internal static void PushReversed(Parameter[] parameters)
+        internal static int PushReversed(Parameter[] parameters)
         {
+            int pushed = 0;
             for (int index = parameters.Length - 1; index >= 0; --index)
             {
-                parameters[index].PushValue();
+                Parameter parameter = parameters[index];
+                if (parameter == null || parameter.IsNull || parameter.Type == default)
+                {
+                    continue;
+                }
+
+                parameter.PushValue();
+                pushed++;
             }
+
+            return pushed;
         }
 
         /// <summary>
@@ -169,8 +186,14 @@
             switch (Type)
             {
                 case VariableType.Entity:
-                    // HudElem is not an Entity; it wraps one.
+                    // HudElem is not an Entity; it wraps one. A wrapper without
+                    // a backing entity (UIParent) pushes nothing.
                     Entity entity = InternalValue is HudElem hudElem ? hudElem.Entity : (Entity)InternalValue;
+                    if (entity == null)
+                    {
+                        break;
+                    }
+
                     GameInterface.Script_PushEntRef(entity.EntRef);
                     break;
                 case VariableType.String:

@@ -52,8 +52,14 @@
             }
         }
 
-        public static void Shutdown() =>
+        public static void Shutdown()
+        {
             ScriptProcessor.RunAll(script => script.OnExitLevel());
+
+            // map boundary: scripts reload for the next map and re-register
+            // their timers/waiters — stale ones would fire into dead scripts.
+            Notifiable.Reset();
+        }
 
         public static void LoadScript(string scriptName) =>
             ScriptLoader.LoadAssemblies("scripts", scriptName);
@@ -293,7 +299,7 @@
             }
             catch (Exception ex)
             {
-                Log.Error($"An error occurred during the handling of a client connecting: {ex.Message}\nAdditional Info:{ex.Data}");
+                Log.Error($"An error occurred during the handling of a client connecting: {ex}");
 
                 return false;
             }

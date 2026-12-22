@@ -40,11 +40,11 @@
             Function.Call(ScriptNames.FunctionList.freevehicle);
         }
 
-        public static Entity GetAttachPos(this Entity vehicle, Entity node)
+        public static Vector3 GetAttachPos(this Entity vehicle, Entity node)
         {
             Function.SetEntRef(vehicle.EntRef);
             Function.Call(ScriptNames.FunctionList.getattachpos, node);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsVector3();
         }
 
         public static float GetGoalSpeedMPH(this Entity vehicle)

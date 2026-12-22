@@ -103,10 +103,10 @@
             return Function.GetReturnsAsFloat();
         }
 
-        public static float PhysicsTraceNormal(Vector3 start, Vector3 end)
+        public static Vector3 PhysicsTraceNormal(Vector3 start, Vector3 end)
         {
             Function.Call(ScriptNames.FunctionList.physicstracenormal, start, end);
-            return Function.GetReturnsAsFloat();
+            return Function.GetReturnsAsVector3();
         }
 
         /// <summary>Arithmetic mean of the numeric values in <paramref name="normals"/>; 0 when none decode.</summary>

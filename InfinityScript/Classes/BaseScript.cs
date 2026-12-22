@@ -77,8 +77,8 @@
         /// </summary>
         public static void Notify(string notify, params Parameter[] parameters)
         {
-            Parameter.PushReversed(parameters);
-            GameInterface.Script_NotifyLevel(notify, parameters.Length);
+            int pushed = Parameter.PushReversed(parameters);
+            GameInterface.Script_NotifyLevel(notify, pushed);
         }
 
         /// <summary>Called when the gametype starts.</summary>

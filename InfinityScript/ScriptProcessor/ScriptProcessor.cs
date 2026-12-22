@@ -13,8 +13,16 @@
     {
         internal static readonly List<BaseScript> Scripts = new List<BaseScript>();
 
-        public static void AddScript(BaseScript script) =>
+        /// <summary>
+        /// Registers a script instance. Scripts reload on every map change — an
+        /// instance of the same concrete type replaces the previous one so
+        /// event hooks do not double up across rotations.
+        /// </summary>
+        public static void AddScript(BaseScript script)
+        {
+            Scripts.RemoveAll(old => old.GetType() == script.GetType());
             Scripts.Add(script);
+        }
 
         /// <summary>
         /// Invokes <paramref name="cb"/> on every loaded script. One failing

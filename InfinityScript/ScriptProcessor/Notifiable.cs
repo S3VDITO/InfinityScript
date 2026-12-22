@@ -23,6 +23,17 @@
         internal static void AddTimer(ScriptTimer timer) =>
             Timers.Add(timer);
 
+        /// <summary>
+        /// Clears all timers and queued notifies. Called at map boundaries —
+        /// script instances reload for the next map and re-register what they
+        /// need, so timers fired into dead scripts cannot accumulate.
+        /// </summary>
+        internal static void Reset()
+        {
+            Timers.Clear();
+            PendingNotifys.Clear();
+        }
+
         internal static void QueueNotify(int entity, string type, Parameter[] paras)
         {
             if (Notified == null)

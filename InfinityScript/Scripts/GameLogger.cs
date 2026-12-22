@@ -43,6 +43,13 @@
 
         private static void Initialize()
         {
+            // a new map rotation reopens the log — release the previous handles
+            // first or one FileStream leaks per rotation
+            _writer?.Dispose();
+            _writer = null;
+            _fileStream?.Dispose();
+            _fileStream = null;
+
             _logPathName = $"scripts/{GSCFunctions.GetDvar("g_log").Replace("/", string.Empty).Replace("\\", string.Empty)}";
             _fileStream = File.Open(_logPathName, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
             _writer = new StreamWriter(_fileStream);
@@ -56,10 +63,19 @@
                 return;
             }
 
-            _writer.Write(FormatTime(DateTime.Now - _startTime));
-            _writer.Write(" ");
-            _writer.WriteLine(string.Format(format, args));
-            _writer.Flush();
+            try
+            {
+                _writer.Write(FormatTime(DateTime.Now - _startTime));
+                _writer.Write(" ");
+                _writer.WriteLine(string.Format(format, args));
+                _writer.Flush();
+            }
+            catch
+            {
+                // a locked or full log must never take the server down — stop
+                // writing to it and keep running
+                _writer = null;
+            }
         }
 
         public override void OnExitLevel() =>

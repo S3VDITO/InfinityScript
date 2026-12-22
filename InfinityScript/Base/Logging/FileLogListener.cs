@@ -13,6 +13,7 @@
     public class FileLogListener : ILogListener, IDisposable
     {
         private readonly StreamWriter _writer;
+        private bool _broken;
 
         /// <summary>
         /// Creates a listener writing to <paramref name="filename"/>. If the
@@ -36,14 +37,30 @@
 
         public void LogMessage(string source, string message, LogLevel level)
         {
-            if (_writer == null)
+            if (_writer == null || _broken)
             {
                 return;
             }
 
             string origin = source == string.Empty ? string.Empty : $"[{source}]";
-            _writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {origin} - {level.ToString().ToUpperInvariant()}: {message}");
-            _writer.Flush();
+            try
+            {
+                _writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {origin} - {level.ToString().ToUpperInvariant()}: {message}");
+                _writer.Flush();
+            }
+            catch
+            {
+                // transient IO errors (locked file, full disk) must not crash
+                // the server from inside the logging path — stop writing.
+                _broken = true;
+                try
+                {
+                    _writer.Dispose();
+                }
+                catch
+                {
+                }
+            }
         }
 
         /// <inheritdoc />

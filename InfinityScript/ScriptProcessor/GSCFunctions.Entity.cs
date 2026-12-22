@@ -594,11 +594,11 @@
             return Function.GetReturnsAsEntity();
         }
 
-        public static Entity GetGlassArray(string name)
+        public static ScriptArray GetGlassArray(string name)
         {
             Function.SetEntRef(-1);
             Function.Call(ScriptNames.FunctionList.getglassarray, name);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static Vector3 GetGlassOrigin(int glass)

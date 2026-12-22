@@ -67,10 +67,10 @@
             return Function.GetReturnsAsFloat();
         }
 
-        public static Vector3 VectorDot(Vector3 pointA, Vector3 pointB)
+        public static float VectorDot(Vector3 pointA, Vector3 pointB)
         {
             Function.Call(ScriptNames.FunctionList.vectordot, pointA, pointB);
-            return Function.GetReturnsAsVector3();
+            return Function.GetReturnsAsFloat();
         }
 
         public static Vector3 VectorLerp(Vector3 from, Vector3 to, float fraction)

@@ -156,26 +156,26 @@ namespace InfinityScript
                 return field != null ? (float)field : 0.0f;
             }
 
-            set => Entity.SetField(FieldX, value);
+            set => Entity?.SetField(FieldX, value);
         }
 
         /// <summary>Vertical position.</summary>
         public float Y
         {
-            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldY);
-            set => Entity.SetField(FieldY, value);
+            get => GetFloatField(FieldY);
+            set => Entity?.SetField(FieldY, value);
         }
 
         public float Z
         {
-            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldZ);
-            set => Entity.SetField(FieldZ, value);
+            get => GetFloatField(FieldZ);
+            set => Entity?.SetField(FieldZ, value);
         }
 
         public float FontScale
         {
-            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldFontScale);
-            set => Entity.SetField(FieldFontScale, value);
+            get => GetFloatField(FieldFontScale);
+            set => Entity?.SetField(FieldFontScale, value);
         }
 
         /// <summary>Font name; values that do not parse read back as <see cref="Fonts.Default"/>.</summary>
@@ -193,109 +193,109 @@ namespace InfinityScript
                 return result;
             }
 
-            set => Entity.SetField(FieldFont, value.ToString().ToLowerInvariant());
+            set => Entity?.SetField(FieldFont, value.ToString().ToLowerInvariant());
         }
 
         public XAlignments AlignX
         {
             get => ParseAlignment(FieldAlignX, XAlignments.Center);
-            set => Entity.SetField(FieldAlignX, value.ToString().ToLowerInvariant());
+            set => Entity?.SetField(FieldAlignX, value.ToString().ToLowerInvariant());
         }
 
         public YAlignments AlignY
         {
             get => ParseAlignment(FieldAlignY, YAlignments.Middle);
-            set => Entity.SetField(FieldAlignY, value.ToString().ToLowerInvariant());
+            set => Entity?.SetField(FieldAlignY, value.ToString().ToLowerInvariant());
         }
 
         public HorzAlignments HorzAlign
         {
             get => ParseAlignment(FieldHorzAlign, HorzAlignments.NoScale);
-            set => Entity.SetField(FieldHorzAlign, value.ToString().ToLowerInvariant());
+            set => Entity?.SetField(FieldHorzAlign, value.ToString().ToLowerInvariant());
         }
 
         public VertAlignments VertAlign
         {
             get => ParseAlignment(FieldVertAlign, VertAlignments.NoScale);
-            set => Entity.SetField(FieldVertAlign, value.ToString().ToLowerInvariant());
+            set => Entity?.SetField(FieldVertAlign, value.ToString().ToLowerInvariant());
         }
 
         public float Alpha
         {
-            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldAlpha);
-            set => Entity.SetField(FieldAlpha, value);
+            get => GetFloatField(FieldAlpha);
+            set => Entity?.SetField(FieldAlpha, value);
         }
 
         public float GlowAlpha
         {
-            get => Entity == null ? 0.0f : (float)Entity.GetField(FieldGlowAlpha);
-            set => Entity.SetField(FieldGlowAlpha, value);
+            get => GetFloatField(FieldGlowAlpha);
+            set => Entity?.SetField(FieldGlowAlpha, value);
         }
 
         public int Sort
         {
-            get => Entity == null ? 0 : (int)Entity.GetField(FieldSort);
-            set => Entity.SetField(FieldSort, value);
+            get => GetIntField(FieldSort);
+            set => Entity?.SetField(FieldSort, value);
         }
 
         public bool HideWhenInMenu
         {
-            get => Entity != null && (int)Entity.GetField(FieldHideWhenInMenu) > 0;
-            set => Entity.SetField(FieldHideWhenInMenu, value);
+            get => GetIntField(FieldHideWhenInMenu) > 0;
+            set => Entity?.SetField(FieldHideWhenInMenu, value);
         }
 
         public bool LowResBackground
         {
-            get => Entity != null && (int)Entity.GetField(FieldLowResBackground) > 0;
-            set => Entity.SetField(FieldLowResBackground, value);
+            get => GetIntField(FieldLowResBackground) > 0;
+            set => Entity?.SetField(FieldLowResBackground, value);
         }
 
         public bool HideWhenDead
         {
-            get => Entity != null && (int)Entity.GetField(FieldHideWhenDead) > 0;
-            set => Entity.SetField(FieldHideWhenDead, value);
+            get => GetIntField(FieldHideWhenDead) > 0;
+            set => Entity?.SetField(FieldHideWhenDead, value);
         }
 
         public bool HideIn3rdPerson
         {
-            get => Entity != null && (int)Entity.GetField(FieldHideIn3rdPerson) > 0;
-            set => Entity.SetField(FieldHideIn3rdPerson, value);
+            get => GetIntField(FieldHideIn3rdPerson) > 0;
+            set => Entity?.SetField(FieldHideIn3rdPerson, value);
         }
 
         public bool HideWhenInDemo
         {
-            get => Entity != null && (int)Entity.GetField(FieldHideWhenInDemo) > 0;
-            set => Entity.SetField(FieldHideWhenInDemo, value);
+            get => GetIntField(FieldHideWhenInDemo) > 0;
+            set => Entity?.SetField(FieldHideWhenInDemo, value);
         }
 
         public bool Archived
         {
-            get => Entity != null && (int)Entity.GetField(FieldArchived) > 0;
-            set => Entity.SetField(FieldArchived, value);
+            get => GetIntField(FieldArchived) > 0;
+            set => Entity?.SetField(FieldArchived, value);
         }
 
         public bool Foreground
         {
-            get => Entity != null && (int)Entity.GetField(FieldForeground) > 0;
-            set => Entity.SetField(FieldForeground, value);
+            get => GetIntField(FieldForeground) > 0;
+            set => Entity?.SetField(FieldForeground, value);
         }
 
         public Vector3 Color
         {
             get => Entity == null ? Vector3.Zero : Entity.GetField(FieldColor).As<Vector3>();
-            set => Entity.SetField(FieldColor, value);
+            set => Entity?.SetField(FieldColor, value);
         }
 
         public Vector3 GlowColor
         {
             get => Entity == null ? Vector3.Zero : Entity.GetField(FieldGlowColor).As<Vector3>();
-            set => Entity.SetField(FieldGlowColor, value);
+            set => Entity?.SetField(FieldGlowColor, value);
         }
 
         public string Label
         {
             get => Entity == null ? null : (string)Entity.GetField(FieldLabel);
-            set => Entity.SetField(FieldLabel, value);
+            set => Entity?.SetField(FieldLabel, value);
         }
 
         /// <summary>
@@ -321,7 +321,7 @@ namespace InfinityScript
             {
                 _parent?.Children.Remove(this);
                 _parent = value;
-                _parent.Children.Add(this);
+                value?.Children.Add(this);
             }
         }
 
@@ -391,11 +391,11 @@ namespace InfinityScript
         public static HudElem GetHudElem(int entRef) =>
             new HudElem(Entity.GetEntity(entRef));
 
-        public Parameter GetField(string name) => Entity.GetField(name);
+        public Parameter GetField(string name) => Entity?.GetField(name);
 
-        public Parameter GetField(int index) => Entity.GetField(index);
+        public Parameter GetField(int index) => Entity?.GetField(index);
 
-        public void SetField(string name, Parameter value) => Entity.SetField(name, value);
+        public void SetField(string name, Parameter value) => Entity?.SetField(name, value);
 
         /// <summary>Positions the element at a matching anchor of its parent, zero offsets.</summary>
         public void SetPoint(string point) => SetPoint(point, point, 0, 0, 0);
@@ -417,6 +417,13 @@ namespace InfinityScript
         public void SetPoint(string point, string relativePoint, int xOffset, int yOffset, float moveTime)
         {
             HudElem parent = Parent;
+            if (parent == null)
+            {
+                // elements created outside the factory methods have no parent —
+                // anchor them to the level-wide parent instead of NRE-ing.
+                parent = UIParent;
+                Parent = UIParent;
+            }
 
             point = point.ToLowerInvariant();
             relativePoint = relativePoint.ToLowerInvariant();
@@ -486,6 +493,14 @@ namespace InfinityScript
                 horz = HorzAlignments.Right_Adjustable;
             }
         }
+
+        /// <summary>Reads a float VM field, 0 for the parentless element or an empty field.</summary>
+        private float GetFloatField(int fieldID) =>
+            Entity != null && Entity.GetField(fieldID) is Parameter field ? (float)field : 0.0f;
+
+        /// <summary>Reads an int VM field, 0 for the parentless element or an empty field.</summary>
+        private int GetIntField(int fieldID) =>
+            Entity != null && Entity.GetField(fieldID) is Parameter field ? (int)field : 0;
 
         /// <summary>
         /// Reads an alignment field stored as its lowercase enum name.
@@ -588,8 +603,26 @@ namespace InfinityScript
         {
             foreach (HudElem child in Children)
             {
+                if (child._point == null || child._relativePoint == null)
+                {
+                    continue; // never positioned — nothing to re-anchor
+                }
+
                 child.SetPoint(child._point, child._relativePoint, child._xOffset, child._yOffset);
             }
+        }
+
+        /// <summary>
+        /// Detaches the element from its parent tree and deletes the engine
+        /// entity. Deleting without detaching leaves a dead entref in the
+        /// parent's child list, which later repositions the wrong element.
+        /// </summary>
+        public void Destroy()
+        {
+            Parent?.Children.Remove(this);
+            _parent = null;
+            GSCFunctions.Delete(Entity);
+            Entity = null;
         }
     }
 }

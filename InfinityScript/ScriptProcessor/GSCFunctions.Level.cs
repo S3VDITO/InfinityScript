@@ -260,16 +260,16 @@
             return Function.GetReturnsAsEntity();
         }
 
-        public static Entity GetVehicleNodeArray(string name, string key)
+        public static ScriptArray GetVehicleNodeArray(string name, string key)
         {
             Function.Call(ScriptNames.FunctionList.getvehiclenodearray, name, key);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity GetAllVehicleNodes()
+        public static ScriptArray GetAllVehicleNodes()
         {
             Function.Call(ScriptNames.FunctionList.getallvehiclenodes);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static int GetNumVehicles()
@@ -278,16 +278,16 @@
             return Function.GetReturnsAsInt();
         }
 
-        public static Entity Vehicle_GetSpawnerArray()
+        public static ScriptArray Vehicle_GetSpawnerArray()
         {
             Function.Call(ScriptNames.FunctionList.vehicle_getspawnerarray);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity Vehicle_GetArray()
+        public static ScriptArray Vehicle_GetArray()
         {
             Function.Call(ScriptNames.FunctionList.vehicle_getarray);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static int GetCounterTotal(string stat)

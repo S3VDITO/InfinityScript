@@ -123,6 +123,12 @@
                 int walked = 0;
                 foreach (int slot in ChildSlots())
                 {
+                    int address = ChildAddress(slot);
+                    if (*(byte*)(address + ChildTypeOffset) == 0)
+                    {
+                        continue; // empty slot — Keys/Values skip it too
+                    }
+
                     walked++;
                 }
 

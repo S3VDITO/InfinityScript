@@ -18,7 +18,7 @@
         // Entity reference (or -1 for the level) the next Call is invoked on.
         // Reset to -1 after every call so a forgotten SetEntRef cannot reuse
         // a stale entity.
-        private static int _entRef;
+        private static int _entRef = -1;
 
         private static object _returnValue;
 
@@ -106,17 +106,40 @@
 
         private static void CallRaw(uint identifier, params Parameter[] parameters)
         {
-            // GSC expects arguments right-to-left: push them in reverse order.
-            for (int index = parameters.Length - 1; index >= 0; --index)
+            int pushed = 0;
+
+            try
             {
-                parameters[index].PushValue();
+                // GSC expects arguments right-to-left: push them in reverse order.
+                // Null / untyped parameters push nothing (optional arguments) —
+                // the pushed count is what the engine must see.
+                for (int index = parameters.Length - 1; index >= 0; --index)
+                {
+                    Parameter parameter = parameters[index];
+                    if (parameter == null || parameter.IsNull || parameter.Type == default)
+                    {
+                        continue;
+                    }
+
+                    parameter.PushValue();
+                    pushed++;
+                }
+
+                GameInterface.Script_Call((int)identifier, _entRef, pushed);
+                SetEntRef(-1);
+                _returnValue = ReadReturnValue();
+                GameInterface.Script_CleanReturnStack();
             }
-
-            GameInterface.Script_Call((int)identifier, _entRef, parameters.Length);
-            SetEntRef(-1);
-            _returnValue = ReadReturnValue();
-
-            GameInterface.Script_CleanReturnStack();
+            catch
+            {
+                // A failed call must not leave stale interop state behind: the
+                // next call would otherwise run against the previous entity and
+                // the engine stack would keep the half-pushed arguments.
+                SetEntRef(-1);
+                GameInterface.Script_CleanReturnStack();
+                _returnValue = null;
+                throw;
+            }
         }
     }
 }

@@ -175,46 +175,46 @@
             return Function.GetReturnsAsInt();
         }
 
-        public static Entity GetWeaponsList(this Entity entity)
+        public static ScriptArray GetWeaponsList(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponslist);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity GetWeaponsListAll(this Entity entity)
+        public static ScriptArray GetWeaponsListAll(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponslistall);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity GetWeaponsListPrimaries(this Entity entity)
+        public static ScriptArray GetWeaponsListPrimaries(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponslistprimaries);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity GetWeaponsListOffhands(this Entity entity)
+        public static ScriptArray GetWeaponsListOffhands(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponslistoffhands);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity GetWeaponsListItems(this Entity entity)
+        public static ScriptArray GetWeaponsListItems(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponslistitems);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Entity GetWeaponsListExclusives(this Entity entity)
+        public static ScriptArray GetWeaponsListExclusives(this Entity entity)
         {
             Function.SetEntRef(entity.EntRef);
             Function.Call(ScriptNames.FunctionList.getweaponslistexclusives);
-            return Function.GetReturnsAsEntity();
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static void GiveMaxAmmo(this Entity entity, string weapon)

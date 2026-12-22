@@ -19,6 +19,14 @@
         /// <summary>Step interval of threaded routines; matches the 20 tick/s server frame.</summary>
         private const int FrameIntervalMs = 50;
 
+        /// <summary>
+        /// Liveness token of the currently stepping thread. WaitTill waiters
+        /// capture it on subscription so a thread that dies before its notify
+        /// arrives cannot leave the waiter subscribed forever — the first
+        /// notify after the thread's death self-cleans it.
+        /// </summary>
+        private static Func<bool> _threadAlive;
+
         /// <summary>Value passed to a <c>WaitTill</c> result callback when the wait times out.</summary>
         private const string TimeoutResult = "timeout";
 
@@ -28,15 +36,32 @@
         /// </summary>
         public static void Thread(IEnumerator routine)
         {
+            bool threadActive = true;
+            _threadAlive = () => threadActive;
+
             BaseScript.OnInterval(FrameIntervalMs, () =>
             {
+                if (!threadActive)
+                {
+                    return false;
+                }
+
                 try
                 {
-                    return routine.Update();
+                    if (!routine.Update())
+                    {
+                        threadActive = false;
+                        _threadAlive = null;
+                        return false;
+                    }
+
+                    return true;
                 }
                 catch (Exception ex)
                 {
                     Log.Error(ex);
+                    threadActive = false;
+                    _threadAlive = null;
                     return false;
                 }
             });
@@ -52,6 +77,7 @@
         public static void Thread(IEnumerator routine, Func<int, string, Parameter[], bool> endonFunc)
         {
             bool threadActive = true;
+            _threadAlive = () => threadActive;
 
             void NotifyWaiter(int entRef, string notify, Parameter[] parameters)
             {
@@ -71,6 +97,7 @@
             {
                 threadActive = false;
                 Notifiable.Notified -= NotifyWaiter;
+                _threadAlive = null;
             }
 
             BaseScript.OnInterval(FrameIntervalMs, () =>
@@ -200,10 +227,25 @@
         private static IEnumerator WaitForNotify(Func<int, string, Parameter[], bool> isMatch, Action<string, Parameter[]> onMatch = null)
         {
             bool isWaiting = true;
+            Func<bool> threadAlive = _threadAlive;
 
             void NotifyWaiter(int entRef, string notify, Parameter[] parameters)
             {
-                if (!isWaiting || !isMatch(entRef, notify, parameters))
+                if (!isWaiting)
+                {
+                    return;
+                }
+
+                // The owning thread died before the notify arrived: detach —
+                // the coroutine it would resume no longer runs.
+                if (threadAlive != null && !threadAlive())
+                {
+                    Notifiable.Notified -= NotifyWaiter;
+                    isWaiting = false;
+                    return;
+                }
+
+                if (!isMatch(entRef, notify, parameters))
                 {
                     return;
                 }
@@ -229,6 +271,7 @@
         private static IEnumerator WaitForNotifyWithTimeout(Entity entity, string notify, int time, Action<string> result)
         {
             bool isWaiting = true;
+            Func<bool> threadAlive = _threadAlive;
 
             void NotifyWaiter(int entRef, string message, Parameter[] parameters)
             {
@@ -237,6 +280,12 @@
                     return;
                 }
 
+                if (threadAlive != null && !threadAlive())
+                {
+                    Notifiable.Notified -= NotifyWaiter;
+                    isWaiting = false;
+                    return;
+                }
                 if (entity != null && entity.EntRef != entRef)
                 {
                     return;
