@@ -384,7 +384,11 @@
                 string valueText;
                 switch (type)
                 {
-                    case 1: valueText = "obj:" + value.ToString("X"); break;
+                    case 1:
+                        valueText = value > 0 && value < MaxVarId
+                            ? "obj:" + value.ToString("X") + "(k" + *(byte*)(ObjectTable + (value * 8) + ObjKindOffset) + ")"
+                            : "obj:?";
+                        break;
                     case 2:
                     case 3: valueText = "str:" + ReadCanonicalString(value); break;
                     case 4: valueText = "ptr:" + value.ToString("X"); break;

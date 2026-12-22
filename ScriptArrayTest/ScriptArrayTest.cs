@@ -123,6 +123,7 @@
             }
 
             Log("T5 varId=" + fields.VarId + " Count=" + fields.Count);
+            Log("T5 dump: " + ScriptArray.DumpEntityFields(bot));
 
             var names = new List<string>();
             foreach (Parameter key in fields.Keys)
@@ -139,10 +140,17 @@
                 Log("T5 fields[" + i + "+" + n + "]=" + string.Join(",", names.GetRange(i, n)));
             }
 
-            foreach (string probe in new[] { "score", "kills", "deaths", "sessionteam", "name", "rank" })
+            foreach (string probe in new[] { "score", "sessionteam", "assistedCapture", "KILLSTREAKS_ESCORT_AIRDROP" })
             {
                 Parameter value = fields[probe];
-                Log("T5 probe " + probe + "=" + (value == null ? "<null>" : value.Type + ": " + value));
+                string asArray = null;
+                if (value != null && value.Type == VariableType.Array)
+                {
+                    ScriptArray arr = value.As<ScriptArray>();
+                    asArray = " -> ScriptArray Count=" + arr.Count + " [" + arr + "]";
+                }
+
+                Log("T5 probe " + probe + "=" + (value == null ? "<null>" : value.Type + ": " + value + asArray));
             }
         }
 
