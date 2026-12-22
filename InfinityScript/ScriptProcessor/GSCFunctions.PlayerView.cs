@@ -141,14 +141,18 @@
             return Function.GetReturnsAsFloat();
         }
 
-        public static Array CanPlayerPlaceSentry(this Entity entity)
+        public static ScriptArray CanPlayerPlaceSentry(this Entity entity)
         {
-            throw new NotImplementedException();
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.canplayerplacesentry);
+            return Function.GetReturnsAsScriptArray();
         }
 
-        public static Array CanPlayerPlaceTank(this Entity entity)
+        public static ScriptArray CanPlayerPlaceTank(this Entity entity)
         {
-            throw new NotImplementedException();
+            Function.SetEntRef(entity.EntRef);
+            Function.Call(ScriptNames.FunctionList.canplayerplacetank);
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static void VisionSetNakedForPlayer(this Entity entity, string vision)

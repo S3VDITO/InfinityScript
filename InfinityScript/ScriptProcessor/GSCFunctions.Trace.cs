@@ -7,9 +7,10 @@
     // Trace/bullet/sight queries.
     public static partial class GSCFunctions
     {
-        public static Array BulletTrace(Vector3 start, Vector3 end, bool hitCharacters, Entity ignore)
+        public static ScriptArray BulletTrace(Vector3 start, Vector3 end, bool hitCharacters, Entity ignore)
         {
-            throw new NotImplementedException();
+            Function.Call(ScriptNames.FunctionList.bullettrace, start, end, hitCharacters, ignore);
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static bool BulletTracePassed(Vector3 start, Vector3 end, bool hitCharacters, Entity ignore = null)
@@ -108,9 +109,26 @@
             return Function.GetReturnsAsFloat();
         }
 
-        public static float AverageNormal(Array normals)
+        /// <summary>Arithmetic mean of the numeric values in <paramref name="normals"/>; 0 when none decode.</summary>
+        public static float AverageNormal(ScriptArray normals)
         {
-            throw new NotImplementedException();
+            float sum = 0;
+            int count = 0;
+            foreach (Parameter value in normals.Values)
+            {
+                if (value == null || value.IsNull)
+                {
+                    continue;
+                }
+
+                if (value.Type == VariableType.Float || value.Type == VariableType.Integer)
+                {
+                    sum += Convert.ToSingle(value.InternalValue);
+                    count++;
+                }
+            }
+
+            return count == 0 ? 0f : sum / count;
         }
 
         public static bool WorldPointInReticle_Circle(this Entity entity, Vector3 origin, int width, int height)

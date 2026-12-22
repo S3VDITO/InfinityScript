@@ -50,17 +50,29 @@
         internal static Entity GetReturnsAsEntity() =>
             (Entity)_returnValue;
 
+        internal static ScriptArray GetReturnsAsScriptArray() =>
+            _returnValue as ScriptArray;
+
         /// <summary>
         /// Reads one value from the engine's script stack. <paramref name="type"/>
         /// must be the value already reported by <c>GameInterface.Script_GetType</c>
         /// for the same index — it is not read again, because the type lookup
         /// and the value read must observe the same stack state.
         /// </summary>
-        internal static object ReadStackValue(int index, VariableType type)
+        internal static object ReadStackValue(int index, VariableType type, bool snapshotArrays = false)
         {
             switch (type)
             {
                 case VariableType.Entity:
+                    // Stack type 1 covers every object — entity, array or
+                    // struct. The kind byte in the engine's object table tells
+                    // them apart; only entities become Entity wrappers.
+                    ScriptArray array = ScriptArray.FromStackIndex(index);
+                    if (array != null)
+                    {
+                        return snapshotArrays ? array.Snapshot() : array;
+                    }
+
                     return Entity.GetEntity(GameInterface.Script_GetEntRef(index));
                 case VariableType.String:
                 case VariableType.IString:
@@ -89,7 +101,7 @@
                 return null;
             }
 
-            return ReadStackValue(0, GameInterface.Script_GetType(0));
+            return ReadStackValue(0, GameInterface.Script_GetType(0), snapshotArrays: true);
         }
 
         private static void CallRaw(uint identifier, params Parameter[] parameters)

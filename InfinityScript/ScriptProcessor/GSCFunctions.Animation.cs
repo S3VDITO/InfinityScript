@@ -31,9 +31,10 @@
             return Function.GetReturnsAsFloat();
         }
 
-        public static Array GetNoteTrackTimes(string animation, string noteTrackName)
+        public static ScriptArray GetNoteTrackTimes(string animation, string noteTrackName)
         {
-            throw new NotImplementedException();
+            Function.Call(ScriptNames.FunctionList.getnotetracktimes, animation, noteTrackName);
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static int GetNumParts(string model)

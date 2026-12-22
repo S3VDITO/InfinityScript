@@ -122,9 +122,28 @@
             return Function.GetReturnsAsVector3();
         }
 
-        public static Vector3 AveragePoint(Array points)
+        /// <summary>Arithmetic mean of the vector values in <paramref name="points"/>; zero vector when none decode.</summary>
+        public static Vector3 AveragePoint(ScriptArray points)
         {
-            throw new NotImplementedException();
+            float x = 0;
+            float y = 0;
+            float z = 0;
+            int count = 0;
+            foreach (Parameter value in points.Values)
+            {
+                if (value == null || value.IsNull || value.Type != VariableType.Vector)
+                {
+                    continue;
+                }
+
+                Vector3 point = (Vector3)value.InternalValue;
+                x += point.X;
+                y += point.Y;
+                z += point.Z;
+                count++;
+            }
+
+            return count == 0 ? Vector3.Zero : new Vector3(x / count, y / count, z / count);
         }
 
         public static void DisableGrenadeTouchDamage(this Entity entity)

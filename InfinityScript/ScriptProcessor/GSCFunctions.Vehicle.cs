@@ -44,19 +44,32 @@
             return Function.GetReturnsAsBool();
         }
 
-        public static Array GetArrayKeys(Array array)
+        /// <summary>All keys of <paramref name="array"/> in engine order, as a managed array of values.</summary>
+        public static ScriptArray GetArrayKeys(ScriptArray array)
         {
-            throw new NotImplementedException();
+            return ScriptArray.CreateManaged(array.Keys);
         }
 
-        public static string GetFirstArrayKey(Array array)
+        /// <summary>The first key of <paramref name="array"/>; null when empty.</summary>
+        public static Parameter GetFirstArrayKey(ScriptArray array)
         {
-            throw new NotImplementedException();
+            IList<Parameter> keys = array.Keys;
+            return keys.Count == 0 ? null : keys[0];
         }
 
-        public static string GetNextArrayKey(Array array, int index)
+        /// <summary>The key following <paramref name="current"/>; null at the end of <paramref name="array"/>.</summary>
+        public static Parameter GetNextArrayKey(ScriptArray array, Parameter current)
         {
-            throw new NotImplementedException();
+            IList<Parameter> keys = array.Keys;
+            for (int index = 0; index < keys.Count; index++)
+            {
+                if (current != null && keys[index].InternalValue != null && keys[index].InternalValue.Equals(current.InternalValue))
+                {
+                    return index + 1 < keys.Count ? keys[index + 1] : null;
+                }
+            }
+
+            return null;
         }
 
         public static Entity[] SortByDistance(Entity[] arrayEnts, Entity originEnt)

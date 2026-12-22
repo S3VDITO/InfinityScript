@@ -113,6 +113,12 @@
         [MethodImpl(MethodImplOptions.InternalCall)]
         public static extern string Cmd_Argv(int arg);
 
+        // ---- Process helpers ----------------------------------------------------
+
+        /// <summary>Base address of a loaded module in this process (0 when not loaded).</summary>
+        [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        internal static extern int GetModuleHandle(string moduleName);
+
         [DllImport("TeknoMW3S.dll", EntryPoint = "GI_Cmd_Argc_sv")]
         public static extern int Cmd_Argc_sv();
 

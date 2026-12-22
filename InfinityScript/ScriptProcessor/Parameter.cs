@@ -49,6 +49,13 @@
             InternalValue = v;
         }
 
+        /// <summary>A ScriptArray is a read-only view of a GSC array/struct value.</summary>
+        public Parameter(ScriptArray v)
+        {
+            Type = VariableType.Array;
+            InternalValue = v;
+        }
+
         /// <summary>
         /// Wraps an arbitrary object. The script-stack type is inferred from
         /// the runtime type for the known value types; anything else becomes
@@ -93,6 +100,9 @@
         public static explicit operator HudElem(Parameter p) =>
             (HudElem)p.InternalValue;
 
+        public static explicit operator ScriptArray(Parameter p) =>
+            (ScriptArray)p.InternalValue;
+
         public static implicit operator Parameter(string v) =>
             new Parameter(v);
 
@@ -109,6 +119,9 @@
             new Parameter(v);
 
         public static implicit operator Parameter(HudElem v) =>
+            new Parameter(v);
+
+        public static implicit operator Parameter(ScriptArray v) =>
             new Parameter(v);
 
         public static implicit operator Parameter(bool v) =>
@@ -174,6 +187,9 @@
                 case VariableType.Integer:
                     GameInterface.Script_PushInt(Convert.ToInt32(InternalValue));
                     break;
+                case VariableType.Array:
+                    throw new NotSupportedException(
+                        "ScriptArray values are read-only in this build and cannot be pushed onto the GSC stack.");
             }
         }
 
@@ -203,6 +219,11 @@
             if (value is Entity || value is HudElem)
             {
                 return VariableType.Entity;
+            }
+
+            if (value is ScriptArray)
+            {
+                return VariableType.Array;
             }
 
             // Not a known script-stack type; PushValue will skip it.

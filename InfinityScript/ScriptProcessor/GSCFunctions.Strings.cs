@@ -19,9 +19,23 @@
             return Function.GetReturnsAsBool();
         }
 
-        public static Array StrTok(string text, string delim)
+        /// <summary>Splits <paramref name="text"/> by any character of <paramref name="delim"/> into a managed array (empty tokens are dropped).</summary>
+        public static ScriptArray StrTok(string text, string delim)
         {
-            throw new NotImplementedException();
+            var values = new List<Parameter>();
+            if (!string.IsNullOrEmpty(text))
+            {
+                char[] delimiters = string.IsNullOrEmpty(delim) ? null : delim.ToCharArray();
+                foreach (string token in text.Split(delimiters))
+                {
+                    if (token.Length > 0)
+                    {
+                        values.Add(new Parameter(token));
+                    }
+                }
+            }
+
+            return ScriptArray.CreateManaged(values);
         }
 
         public static string ToLower(string text)

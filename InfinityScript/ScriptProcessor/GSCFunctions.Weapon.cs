@@ -136,9 +136,10 @@
             Function.Call(ScriptNames.FunctionList.regweaponforfxremoval, weapon);
         }
 
-        public static Array GetWeaponHideTags(string weapon)
+        public static ScriptArray GetWeaponHideTags(string weapon)
         {
-            throw new NotImplementedException();
+            Function.Call(ScriptNames.FunctionList.getweaponhidetags, weapon);
+            return Function.GetReturnsAsScriptArray();
         }
 
         public static bool WeaponIsAuto(string weapon)

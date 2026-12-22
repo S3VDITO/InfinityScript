@@ -13,6 +13,8 @@ Scripts are managed .NET assemblies (`scripts/*.auto.dll`); each one subclasses 
 * WaitTill's can return parameters
 * Coroutine class updated, again...
 * Removed OnNotify, notify handling only Coroutine(WaitTill's)
+* ScriptArray added: read-only view of GSC arrays/structs — wraps a live engine VM object by variable id (kind 22/19 at 0x1CFBB00+id*8, layout verified by rizin disassembly, see native/bot_warfare/SESSION_STATE.md) or holds C#-produced values; stack values of type 1 now resolve to Entity (kind 21) or ScriptArray (kind 22/19); `VariableType.Array = 7` added as a synthetic C#-side marker
+* Deliberate public-API exception to the freeze: the System.Array placeholders in GSCFunctions are now ScriptArray-typed — StrTok, GetArrayKeys, GetFirstArrayKey (now returns Parameter), GetNextArrayKey (now takes/returns Parameter), BulletTrace, GetNoteTrackTimes, CanPlayerPlaceSentry/Tank, AveragePoint, AverageNormal, GetWeaponHideTags
 
 ## Documentation
 soon

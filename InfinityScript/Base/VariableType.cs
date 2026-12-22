@@ -11,5 +11,11 @@ namespace InfinityScript
         Vector = 4,
         Float = 5,
         Integer = 6,
+
+        /// <summary>
+        /// Synthetic C#-side marker for <see cref="ScriptArray"/> values; the
+        /// engine never reports this code from the script stack.
+        /// </summary>
+        Array = 7,
     }
 }
