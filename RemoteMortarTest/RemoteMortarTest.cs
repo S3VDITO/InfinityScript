@@ -48,10 +48,9 @@
 
         public RemoteMortarTest()
         {
-            GSCFunctions.PreCacheItem(MissileWeapon);
-            GSCFunctions.PreCacheItem(RideWeapon);
-            GSCFunctions.PreCacheItem(ZoomWeapon);
-            _laserFxId = GSCFunctions.LoadFX("misc/laser_glow");
+            // precache/loadfx run in StartRide — this ctor executes at assembly
+            // load, way before the map's fx/item system is ready (stock does
+            // this in its init() at map start).
 
             // Leave the ride when the rider dies or disconnects.
             Notifiable.Notified += (entRef, notify, parameters) =>
@@ -96,6 +95,13 @@
 
         private void StartRide(Entity player)
         {
+            // at ride time the map is loaded — precache sticks (stock init())
+            GSCFunctions.PreCacheItem(MissileWeapon);
+            GSCFunctions.PreCacheItem(RideWeapon);
+            GSCFunctions.PreCacheItem(ZoomWeapon);
+            _laserFxId = GSCFunctions.LoadFX("misc/laser_glow");
+            Log("precache: laserFx=" + _laserFxId);
+
             _rider = player;
             _restoreWeapon = player.GetCurrentWeapon();
 
